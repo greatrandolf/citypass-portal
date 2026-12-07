@@ -1,0 +1,108 @@
+/*
+ * Street Sweepers route map (Leaflet) theming. Colors come only from CSS variables that
+ * LeafletRouteMap.web.tsx sets inline from the theme tokens: no color literals here.
+ */
+.route-map .leaflet-container {
+  background: var(--map-surface);
+  font-family: var(--font-body);
+}
+
+.route-map .leaflet-control-attribution {
+  background: var(--map-surface);
+  color: var(--map-on-surface);
+  font-size: 11px;
+  line-height: 16px;
+  padding: 2px 6px;
+  border-top-right-radius: 4px;
+  max-width: calc(100% - 64px);
+  white-space: normal;
+}
+
+.route-map .leaflet-control-attribution a {
+  color: var(--map-link);
+  text-decoration: underline;
+}
+
+/* Landmark labels: permanent tooltips. */
+.route-map .leaflet-tooltip.route-map-landmark {
+  background: var(--map-surface);
+  color: var(--map-on-surface);
+  border: 1px solid var(--map-outline);
+  border-radius: 4px;
+  box-shadow: none;
+  padding: 1px 6px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.route-map .leaflet-tooltip.route-map-landmark::before {
+  display: none;
+}
+
+
+.route-map .leaflet-container:focus-visible {
+  outline: 2px solid var(--map-focus);
+  outline-offset: -2px;
+}
+
+/* Hover tooltip on a route ("Route N — label — status") and the selected route label ("Route N · status"). */
+.route-map .leaflet-tooltip.route-map-tooltip,
+.route-map .leaflet-tooltip.route-map-route-label {
+  background: var(--map-surface);
+  color: var(--map-on-surface);
+  border: 1px solid var(--map-outline);
+  border-radius: 4px;
+  box-shadow: none;
+  font-family: var(--font-body);
+  white-space: nowrap;
+}
+
+.route-map .leaflet-tooltip.route-map-tooltip {
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.route-map .leaflet-tooltip.route-map-route-label {
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  border: 2px solid var(--map-focus);
+}
+
+.route-map .leaflet-tooltip.route-map-tooltip::before,
+.route-map .leaflet-tooltip.route-map-route-label::before {
+  display: none;
+}
+
+.route-map .route-map-label-anchor {
+  background: transparent;
+  border: 0;
+}
+
+/* Keyboard focus on a route polygon: a halo in the focus color (SVG paths have no outline box). */
+.route-map path.route-line:focus {
+  outline: none;
+}
+
+.route-map path.route-line:focus-visible {
+  filter: drop-shadow(0 0 2px var(--map-focus)) drop-shadow(0 0 2px var(--map-focus));
+}
+
+/* Shape editor (Districts & Routes): numbered vertex markers. */
+.route-map .polygon-editor-vertex {
+  background: transparent;
+  border: 0;
+}
+
+.route-map .polygon-editor-vertex:focus-visible {
+  outline: 3px solid var(--map-focus);
+  outline-offset: 2px;
+  border-radius: 50%;
+}

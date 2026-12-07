@@ -1,0 +1,1 @@
+export { VendorRegistrationScreen } from './VendorRegistrationScreen';

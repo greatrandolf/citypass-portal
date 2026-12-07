@@ -1,0 +1,676 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vendor Registration &amp; ID Issuance — CityPass Cebu</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#166534',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#00274A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0B3D6B',
+        'light-on-primary-container': '#D3E4FF',
+        'light-secondary': '#845400',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FEB64F',
+        'light-on-secondary-container': '#462B00',
+        'light-tertiary': '#3F1D00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#5F2F00',
+        'light-on-tertiary-container': '#FFDCC4',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9FD',
+        'light-on-background': '#1A1C1F',
+        'light-surface': '#F9F9FD',
+        'light-surface-dim': '#DADADE',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F8',
+        'light-surface-container': '#EEEDF2',
+        'light-surface-container-high': '#E8E8EC',
+        'light-surface-container-highest': '#E2E2E6',
+        'light-on-surface': '#1A1C1F',
+        'light-surface-variant': '#DFE2EC',
+        'light-on-surface-variant': '#42474F',
+        'light-outline': '#737780',
+        'light-outline-variant': '#C3C6D0',
+        'light-inverse-surface': '#2F3034',
+        'light-inverse-on-surface': '#F1F0F5',
+        'light-inverse-primary': '#A2C9FF',
+        'dark-primary': '#A2C9FF',
+        'dark-on-primary': '#00315B',
+        'dark-primary-container': '#0B3D6B',
+        'dark-on-primary-container': '#D3E4FF',
+        'dark-secondary': '#FFB958',
+        'dark-on-secondary': '#462B00',
+        'dark-secondary-container': '#C3841F',
+        'dark-on-secondary-container': '#140900',
+        'dark-tertiary': '#FFB781',
+        'dark-on-tertiary': '#4E2600',
+        'dark-tertiary-container': '#5F2F00',
+        'dark-on-tertiary-container': '#FFDCC4',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121317',
+        'dark-on-background': '#E2E2E6',
+        'dark-surface': '#121317',
+        'dark-surface-dim': '#121317',
+        'dark-surface-bright': '#38393D',
+        'dark-surface-container-lowest': '#0C0E11',
+        'dark-surface-container-low': '#1A1C1F',
+        'dark-surface-container': '#1E2023',
+        'dark-surface-container-high': '#282A2D',
+        'dark-surface-container-highest': '#333538',
+        'dark-on-surface': '#E2E2E6',
+        'dark-surface-variant': '#42474F',
+        'dark-on-surface-variant': '#C3C6D0',
+        'dark-outline': '#8D919A',
+        'dark-outline-variant': '#42474F',
+        'dark-inverse-surface': '#E2E2E6',
+        'dark-inverse-on-surface': '#2F3034',
+        'dark-inverse-primary': '#386090',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@400;500;600&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Module Sidebar -->
+    <aside class="w-full lg:w-64 shrink-0 bg-light-surface-container-low border-b lg:border-b-0 lg:border-r border-light-outline-variant flex flex-col justify-between min-h-0 lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="p-5 flex flex-col gap-6">
+        <!-- Brand Mark -->
+        <div class="flex items-center gap-3 pb-4 border-b border-light-outline-variant">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDY2ugJCeUhaPoaXxkjGQiApXn17Gh4FExacdr1dcRJIS5_khO6rOKvdz7fcJahroByos5ZpOx8ETXoiN4hH6rzFubrZ2LAmSnGQ-t3OSfmTimPD-_ased6VpezR4p1P61x9ZBXTXdMscnh6E2y9aUPneOBxmd-KL8zThQQUFE02oUk8oU13gc1F6MWvShD9Jbbf4Cp_jpUDxquCZIPX5GxoSiZVz2Rvi1SCHtSW7h3Z2ciXE3SLezbxg" alt="Cebu City Hall Seal" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant shrink-0">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-primary">CityPass Cebu</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Cebu City Hall Portal</span>
+          </div>
+        </div>
+
+        <!-- 3 Main Accreditation Modules -->
+        <nav aria-label="CityPass Modules" class="flex flex-col gap-1.5">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant px-3 py-1 uppercase tracking-wider">Accreditation Modules</span>
+
+          <a href="#" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded bg-light-primary text-light-on-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">storefront</span>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Vendor Management</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-primary-container">IDs, QR &amp; XLS Print</span>
+            </div>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cleaning_services</span>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Street Sweepers</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Assignment &amp; QR</span>
+            </div>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">badge</span>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">CCTO Personnel</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Digital ID &amp; Validity</span>
+            </div>
+          </a>
+        </nav>
+
+        <!-- Sub-navigation inside Vendor Management -->
+        <div class="flex flex-col gap-1 pt-4 border-t border-light-outline-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant px-3 py-1 uppercase tracking-wider">Vendor Workflows</span>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded bg-light-surface-container-high text-light-primary">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">person_add</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Registration &amp; Issuance</span>
+          </a>
+          <a href="../vendor-profile-qr-pass/VendorProfileAndQrPass.html" class="flex items-center gap-2.5 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">qr_code_2</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Profile &amp; QR Pass View</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Officer Footer -->
+      <div class="p-4 border-t border-light-outline-variant flex items-center gap-3 bg-light-surface-container-low">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCLnfp0elKUHUJcp15yJGotUaVUjUgwX5l7A2VBRZRmxJnIVsX1wSVxmsvrhnb8y031nr4NJHYOKGNVSoba7lvKww7MZvPX7AICheVGjjl5gq7kPsCsblfakFFVp3NTlkG2-_6faHYS9RffIVn9WogwhvfHx9NTn72-oZhli0kQ2DAbNgXGB5xrPdJfX7-I4LUss0d6fYDz3Xdx2DOlm3KCMTP7ncemPPaDj0kCLmDpDb2jIP7KaAdiWA" alt="Officer Mateo Reyes" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant shrink-0">
+        <div class="flex flex-col min-w-0">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Mateo Reyes</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Market Admin Desk</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">account_balance</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Office of the City Market Administrator</span>
+          <span aria-hidden="true" class="text-light-on-surface-variant">/</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Vendor Management System</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- COMPONENT: button-with-icon-secondary -->
+          <button data-component-id="button-with-icon-secondary" data-component-type="button" data-component-variant="secondary" type="button" id="btn-import-xls" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Import Google XLS</span>
+          </button>
+
+          <!-- COMPONENT: button-secondary -->
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" id="btn-export-batch" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-surface-container-lowest text-light-primary border border-light-outline-variant hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">download</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Export Print Batch</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-6 max-w-7xl w-full mx-auto flex flex-col gap-6">
+        <!-- Page Title & Quick Stats -->
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-headline text-headline-lg text-light-on-surface">Vendor Registration &amp; ID Issuance</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Register individual vendors with photo upload or import Google XLS sheets to auto-generate Vendor IDs and QR codes for printing.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <!-- COMPONENT: badge-success -->
+            <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-container text-on-success-container">
+              <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">Printer Ready: Fargo DTC1250e</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 12-Column Grid: Registration + XLS Table (6 cols) | Live ID Preview (6 cols) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+          <!-- Left Column: Registration Form & Google XLS Batch Queue -->
+          <div class="xl:col-span-6 flex flex-col gap-6">
+
+            <!-- Single Vendor Registration Card -->
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-6 flex flex-col gap-6">
+              <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-light-outline-variant">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">New Vendor Registration</h2>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Upload vendor photo and assign sector to issue a QR-verified ID</p>
+                </div>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md px-3 py-1 rounded bg-light-surface-container text-light-primary tabular-nums" id="form-vendor-id">CEB-VND-2026-0418</span>
+              </header>
+
+              <!-- Photo Upload Row -->
+              <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5 p-4 rounded-md bg-light-surface-container-low border border-light-outline-variant">
+                <img id="form-photo-preview" src="https://lh3.googleusercontent.com/aida/ALJJyrDEbj9Bm01aw_YOWHflvE_2blT4VUmwoUOsiw_TuTC6yKRDDH0k2Ps4R6D-ArqPRY_VgcXpdlVJjHQDNG-g-uy9WR5wLhQsAaBH0Y_CHskMONGo1qSuMfO3fVlKAl4C4SM8tv8_UflvpzquO7Kc6i-XHcB6Ydy3i3ApU2VsjzRswEESFGCeTT2F1RxpihBmgGus2wI-11jMcdrurZHql1I-LMKiTeP_AU7LCpIQKfEgOwuEI4GYVRfR_w" alt="Vendor 2x2 ID Portrait" class="w-24 h-24 rounded object-cover border border-light-outline-variant bg-light-surface-container-lowest shrink-0">
+                <div class="flex-1 flex flex-col gap-2">
+                  <div class="flex flex-col gap-0.5">
+                    <span data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Vendor 2x2 ID Photo</span>
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">JPG or PNG, front-facing on plain background for PVC card printing.</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-3 pt-1">
+                    <label class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container cursor-pointer transition-colors duration-state-change">
+                      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">add_a_photo</span>
+                      <span data-design-text-token="label-lg" class="font-label text-label-lg">Upload Photo</span>
+                      <input type="file" accept="image/*" id="photo-upload-input" class="sr-only">
+                    </label>
+                    <button type="button" id="btn-remove-photo" class="px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-high transition-colors duration-state-change">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Reset Sample</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Registration Fields -->
+              <form id="vendor-reg-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label class="flex flex-col gap-1.5 sm:col-span-2">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Vendor Full Name</span>
+                  <input type="text" id="input-name" value="Marisol Villanueva" placeholder="e.g., Marisol Villanueva" class="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                </label>
+
+                <label class="flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Assigned Market / Sector</span>
+                  <select id="input-sector" class="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                    <option value="Carbon Public Market — Dry Goods" selected>Carbon Public Market — Dry Goods</option>
+                    <option value="Taboan Public Market — Dried Fish">Taboan Public Market — Dried Fish</option>
+                    <option value="Pasil Fish Market — Seafood">Pasil Fish Market — Seafood</option>
+                    <option value="Colon Street Night Market">Colon Street Night Market</option>
+                  </select>
+                </label>
+
+                <label class="flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Stall / Zone Number</span>
+                  <input type="text" id="input-stall" value="Stall B-14" placeholder="e.g., Stall B-14" class="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                </label>
+
+                <label class="flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Contact Number</span>
+                  <input type="tel" id="input-phone" value="0917 000 5003" inputmode="numeric" class="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                </label>
+
+                <label class="flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Accreditation Expiry Date</span>
+                  <input type="date" id="input-expiry" value="2027-11-24" class="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                </label>
+
+                <div class="sm:col-span-2 pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-light-outline-variant">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">QR payload updates automatically with Vendor ID &amp; expiry</span>
+                  <!-- COMPONENT: button-with-icon -->
+                  <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" id="btn-generate-id" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">qr_code_2</span>
+                    <span data-design-text-token="label-lg" class="font-label text-label-lg">Generate QR &amp; Issue ID</span>
+                  </button>
+                </div>
+              </form>
+            </article>
+
+            <!-- Google XLS Import & Batch QR ID Generator Table -->
+            <article class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-6 flex flex-col gap-4">
+              <header class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-col gap-0.5">
+                  <div class="flex items-center gap-2">
+                    <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">Google XLS Batch Queue</h2>
+                    <!-- COMPONENT: badge-numeric -->
+                    <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full bg-light-primary text-light-on-primary">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">4</span>
+                    </span>
+                  </div>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-balance">
+                    Imported from <span class="font-mono text-mono-md text-light-primary">Cebu_Vendors_Nov2026.xlsx</span> — auto-generates ID &amp; QR
+                  </p>
+                </div>
+                <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-secondary-container text-light-on-secondary-container hover:opacity-90 transition-opacity duration-state-change">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">print</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Print Selected (3)</span>
+                </button>
+              </header>
+
+              <!-- COMPONENT: table-selectable -->
+              <div data-component-id="table-selectable" data-component-type="table" data-component-variant="selectable" class="w-full overflow-x-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                    <tr>
+                      <th scope="col" class="w-10 px-2.5 py-3">
+                        <input type="checkbox" checked aria-label="Select all XLS rows" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                      </th>
+                      <th scope="col" class="px-2.5 py-3">
+                        <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Vendor</span>
+                      </th>
+                      <th scope="col" class="px-2.5 py-3">
+                        <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">ID &amp; QR</span>
+                      </th>
+                      <th scope="col" class="px-2.5 py-3">
+                        <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Expiry</span>
+                      </th>
+                      <th scope="col" class="px-2.5 py-3 text-right">
+                        <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Action</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant" id="xls-batch-tbody">
+                    <tr aria-selected="true" class="bg-light-surface-container-low hover:bg-light-surface-container transition-colors duration-state-change cursor-pointer" data-vendor="{&#34;id&#34;:&#34;CEB-VND-2026-0418&#34;,&#34;name&#34;:&#34;Marisol Villanueva&#34;,&#34;sector&#34;:&#34;Carbon Public Market — Dry Goods&#34;,&#34;stall&#34;:&#34;Stall B-14&#34;,&#34;expiry&#34;:&#34;Nov 24, 2027&#34;,&#34;photo&#34;:&#34;../../images/vendor_marisol.jpg&#34;,&#34;status&#34;:&#34;Active&#34;}">
+                      <td class="px-2.5 py-3">
+                        <input type="checkbox" checked aria-label="Select Marisol Villanueva" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <div class="flex items-center gap-2.5">
+                          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDEbj9Bm01aw_YOWHflvE_2blT4VUmwoUOsiw_TuTC6yKRDDH0k2Ps4R6D-ArqPRY_VgcXpdlVJjHQDNG-g-uy9WR5wLhQsAaBH0Y_CHskMONGo1qSuMfO3fVlKAl4C4SM8tv8_UflvpzquO7Kc6i-XHcB6Ydy3i3ApU2VsjzRswEESFGCeTT2F1RxpihBmgGus2wI-11jMcdrurZHql1I-LMKiTeP_AU7LCpIQKfEgOwuEI4GYVRfR_w" alt="Marisol Villanueva" class="w-9 h-9 rounded object-cover border border-light-outline-variant shrink-0">
+                          <div class="flex flex-col">
+                            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Marisol Villanueva</span>
+                            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">B-14</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <div class="flex items-center gap-1.5">
+                          <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">qr_code_2</span>
+                          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">CEB-VND-2026-0418</span>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant tabular-nums">Nov 24, 2027</span>
+                      </td>
+                      <td class="px-2.5 py-3 text-right">
+                        <a href="../vendor-profile-qr-pass/VendorProfileAndQrPass.html" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary hover:bg-light-surface-container-high">
+                          <span class="material-symbols-outlined text-body-md" aria-hidden="true">print</span>
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm">View ID</span>
+                        </a>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change cursor-pointer" data-vendor="{&#34;id&#34;:&#34;CEB-VND-2026-0419&#34;,&#34;name&#34;:&#34;Roberto Navarro&#34;,&#34;sector&#34;:&#34;Taboan Public Market — Dried Fish&#34;,&#34;stall&#34;:&#34;Stall A-08&#34;,&#34;expiry&#34;:&#34;Nov 24, 2027&#34;,&#34;photo&#34;:&#34;../../images/vendor_roberto.jpg&#34;,&#34;status&#34;:&#34;Active&#34;}">
+                      <td class="px-2.5 py-3">
+                        <input type="checkbox" checked aria-label="Select Roberto Navarro" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <div class="flex items-center gap-2.5">
+                          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBfgG2vV9JkYVrcNy_qvsp6ohrEzUrskzxA7jg1Mn9OtRB-r7WwnvY9-q-K_3kd2_c1r5CnZlTMT15tZYSUH5O2WynsTgYijyaD-PhQFAdEkJxgCwmIrgWjPA2V2d_srgM9eH1C8mX5vVHU8wwaXGbC5J0JGkZYE_XXW9AGpirnmFShT6YVkSusHBD02NIytJ2mHlMjIRnV-ycXSNO48Bzj6CKDSr-mlPNxz3Xveoersp8tmhv4Leyj9g" alt="Roberto Navarro" class="w-9 h-9 rounded object-cover border border-light-outline-variant shrink-0">
+                          <div class="flex flex-col">
+                            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Roberto Navarro</span>
+                            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">A-08</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <div class="flex items-center gap-1.5">
+                          <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">qr_code_2</span>
+                          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">CEB-VND-2026-0419</span>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant tabular-nums">Nov 24, 2027</span>
+                      </td>
+                      <td class="px-2.5 py-3 text-right">
+                        <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary hover:bg-light-surface-container-high">
+                          <span class="material-symbols-outlined text-body-md" aria-hidden="true">print</span>
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm">Preview</span>
+                        </button>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change cursor-pointer" data-vendor="{&#34;id&#34;:&#34;CEB-VND-2026-0420&#34;,&#34;name&#34;:&#34;Elena Magbanua&#34;,&#34;sector&#34;:&#34;Colon Street Night Market&#34;,&#34;stall&#34;:&#34;Kiosk C-22&#34;,&#34;expiry&#34;:&#34;Dec 15, 2026&#34;,&#34;photo&#34;:&#34;../../images/vendor_elena.jpg&#34;,&#34;status&#34;:&#34;Expiring Soon&#34;}">
+                      <td class="px-2.5 py-3">
+                        <input type="checkbox" checked aria-label="Select Elena Magbanua" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <div class="flex items-center gap-2.5">
+                          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBfZfxsEE5yTcs4FaOQ5DxD_UdcDQ9EJHflLkQH3Q8GHJLGqxxabeAQ72UjwmY1lXD7SZtH_yc58linQz1RJL6wuqFzng06odAsVGnNW3_H9SU_8gFf-L5KBBZUwGTK3SN_1FaUj88Ty26b7iFI0b36QhVO15NNqdOmLBg5eMCbBPvgFi8EmeaniB3Hnwx7v7-NrXZD_CP0mwEZGTjL3OgUkRgX4oagZeOMIet_0dHTDGaKsdxWuA" alt="Elena Magbanua" class="w-9 h-9 rounded object-cover border border-light-outline-variant shrink-0">
+                          <div class="flex flex-col">
+                            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Elena Magbanua</span>
+                            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">C-22</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <div class="flex items-center gap-1.5">
+                          <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">qr_code_2</span>
+                          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">CEB-VND-2026-0420</span>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-warning tabular-nums">Dec 15, 2026</span>
+                      </td>
+                      <td class="px-2.5 py-3 text-right">
+                        <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary hover:bg-light-surface-container-high">
+                          <span class="material-symbols-outlined text-body-md" aria-hidden="true">print</span>
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm">Preview</span>
+                        </button>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change cursor-pointer" data-vendor="{&#34;id&#34;:&#34;CEB-VND-2026-0421&#34;,&#34;name&#34;:&#34;Danilo Pangilinan&#34;,&#34;sector&#34;:&#34;Pasil Fish Market — Seafood&#34;,&#34;stall&#34;:&#34;Bay 09&#34;,&#34;expiry&#34;:&#34;Nov 24, 2027&#34;,&#34;photo&#34;:&#34;../../images/vendor_roberto.jpg&#34;,&#34;status&#34;:&#34;Active&#34;}">
+                      <td class="px-2.5 py-3">
+                        <input type="checkbox" aria-label="Select Danilo Pangilinan" class="rounded border-light-outline text-light-primary focus:ring-light-primary">
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <div class="flex items-center gap-2.5">
+                          <div class="w-9 h-9 rounded bg-light-surface-container border border-light-outline-variant flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">person</span>
+                          </div>
+                          <div class="flex flex-col">
+                            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Danilo Pangilinan</span>
+                            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-error">No photo</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <div class="flex items-center gap-1.5">
+                          <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">qr_code_2</span>
+                          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">CEB-VND-2026-0421</span>
+                        </div>
+                      </td>
+                      <td class="px-2.5 py-3">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant tabular-nums">Nov 24, 2027</span>
+                      </td>
+                      <td class="px-3 py-3 text-right">
+                        <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-primary text-light-on-primary cursor-pointer hover:bg-light-primary-container">
+                          <span class="material-symbols-outlined text-body-md" aria-hidden="true">upload</span>
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm">Upload</span>
+                          <input type="file" accept="image/*" class="sr-only">
+                        </label>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+
+          <!-- Right Column: Live Printable PVC ID Card Preview -->
+          <div class="xl:col-span-6 flex flex-col gap-6 xl:sticky xl:top-20">
+            <article class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-6 flex flex-col gap-5">
+              <header class="flex items-center justify-between gap-2">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">Printable ID Card Preview</h2>
+                  <p data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">CR80 PVC Standard • 300 DPI</p>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm px-2.5 py-1 rounded-full bg-success-container text-on-success-container" id="card-status-pill">Active</span>
+              </header>
+
+              <!-- Physical ID Card Mockup -->
+              <div class="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-lg overflow-hidden">
+                <!-- Card Header: Cebu City Hall -->
+                <div class="bg-light-primary text-light-on-primary px-5 py-4 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDY2ugJCeUhaPoaXxkjGQiApXn17Gh4FExacdr1dcRJIS5_khO6rOKvdz7fcJahroByos5ZpOx8ETXoiN4hH6rzFubrZ2LAmSnGQ-t3OSfmTimPD-_ased6VpezR4p1P61x9ZBXTXdMscnh6E2y9aUPneOBxmd-KL8zThQQUFE02oUk8oU13gc1F6MWvShD9Jbbf4Cp_jpUDxquCZIPX5GxoSiZVz2Rvi1SCHtSW7h3Z2ciXE3SLezbxg" alt="Cebu City Seal" class="w-10 h-10 rounded-full object-cover bg-light-surface-container-lowest p-0.5 shrink-0">
+                    <div class="flex flex-col">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-primary-container uppercase">CityPass Accreditation</span>
+                      <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-primary">CEBU CITY HALL</span>
+                    </div>
+                  </div>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded bg-light-secondary-container text-light-on-secondary-container">VENDOR</span>
+                </div>
+
+                <!-- Heritage Gold Accent Rule -->
+                <div class="h-1.5 bg-light-secondary-container w-full"></div>
+
+                <!-- Card Body -->
+                <div class="p-6 flex flex-col gap-5">
+                  <div class="flex flex-col items-center text-center gap-3.5">
+                    <img id="card-photo" src="https://lh3.googleusercontent.com/aida/ALJJyrDEbj9Bm01aw_YOWHflvE_2blT4VUmwoUOsiw_TuTC6yKRDDH0k2Ps4R6D-ArqPRY_VgcXpdlVJjHQDNG-g-uy9WR5wLhQsAaBH0Y_CHskMONGo1qSuMfO3fVlKAl4C4SM8tv8_UflvpzquO7Kc6i-XHcB6Ydy3i3ApU2VsjzRswEESFGCeTT2F1RxpihBmgGus2wI-11jMcdrurZHql1I-LMKiTeP_AU7LCpIQKfEgOwuEI4GYVRfR_w" alt="Vendor Photo" class="w-40 h-40 rounded-md object-cover border-2 border-light-primary shrink-0">
+                    <div class="flex flex-col items-center gap-1 min-w-0">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant uppercase">Accredited Vendor</span>
+                      <h3 id="card-name" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface text-balance">Marisol Villanueva</h3>
+                      <p id="card-sector" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Carbon Public Market — Dry Goods</p>
+                      <span id="card-stall" data-design-text-token="label-md" class="font-label text-label-md text-light-primary">Stall B-14</span>
+                    </div>
+                  </div>
+
+                  <!-- Bottom QR + Metadata Strip -->
+                  <div class="pt-4 border-t border-light-outline-variant flex items-center justify-between gap-4">
+                    <div class="flex flex-col gap-2">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Vendor ID</span>
+                        <span id="card-id" data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">CEB-VND-2026-0418</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Valid Until</span>
+                        <span id="card-expiry" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface tabular-nums">Nov 24, 2027</span>
+                      </div>
+                    </div>
+
+                    <!-- Crisp Scannable QR Code SVG -->
+                    <div class="p-2 rounded bg-light-surface-container-lowest border border-light-outline-variant shrink-0" aria-label="Vendor Verification QR Code">
+                      <svg width="84" height="84" viewBox="0 0 21 21" class="text-light-on-surface" shape-rendering="crispEdges">
+                        <path fill="currentColor" d="M0,0h7v7h-7z M1,1v5h5v-5z M2,2h3v3h-3z M14,0h7v7h-7z M15,1v5h5v-5z M16,2h3v3h-3z M0,14h7v7h-7z M1,15v5h5v-5z M2,16h3v3h-3z M8,0h1v2h-1z M10,1h2v1h-2z M8,4h2v2h-2z M11,3h2v3h-2z M9,7h3v1h-3z M0,8h2v2h-2z M3,9h2v3h-2z M6,8h2v2h-2z M9,9h2v2h-2z M12,8h3v1h-3z M16,8h2v2h-2z M19,9h2v3h-2z M8,11h1v2h-1z M10,12h3v2h-3z M14,11h2v3h-2z M17,12h2v2h-2z M8,14h2v2h-2z M11,15h2v3h-2z M14,15h3v2h-3z M18,15h3v3h-3z M8,17h2v4h-2z M12,19h3v2h-3z M16,18h2v3h-2z M19,19h2v2h-2z"></path>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Print & Profile Actions -->
+              <footer class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" id="btn-print-single" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-lg" aria-hidden="true">print</span>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Print ID Card</span>
+                </button>
+                <a href="../vendor-profile-qr-pass/VendorProfileAndQrPass.html" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-surface-container-lowest text-light-primary border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-lg" aria-hidden="true">open_in_new</span>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Full Pass View</span>
+                </a>
+              </footer>
+            </article>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const nameInput = document.getElementById('input-name');
+      const sectorSelect = document.getElementById('input-sector');
+      const stallInput = document.getElementById('input-stall');
+      const expiryInput = document.getElementById('input-expiry');
+      const photoInput = document.getElementById('photo-upload-input');
+      const formPhoto = document.getElementById('form-photo-preview');
+      const cardPhoto = document.getElementById('card-photo');
+      const cardName = document.getElementById('card-name');
+      const cardSector = document.getElementById('card-sector');
+      const cardStall = document.getElementById('card-stall');
+      const cardId = document.getElementById('card-id');
+      const cardExpiry = document.getElementById('card-expiry');
+
+      function formatDate(val) {
+        if (!val) return 'Nov 24, 2027';
+        const d = new Date(val + 'T00:00:00');
+        if (isNaN(d.getTime())) return val;
+        return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+      }
+
+      if (nameInput) {
+        nameInput.addEventListener('input', () => {
+          cardName.textContent = nameInput.value.trim() || 'Vendor Name';
+        });
+      }
+      if (sectorSelect) {
+        sectorSelect.addEventListener('change', () => {
+          cardSector.textContent = sectorSelect.value;
+        });
+      }
+      if (stallInput) {
+        stallInput.addEventListener('input', () => {
+          cardStall.textContent = stallInput.value.trim() || 'Stall Unassigned';
+        });
+      }
+      if (expiryInput) {
+        expiryInput.addEventListener('change', () => {
+          cardExpiry.textContent = formatDate(expiryInput.value);
+        });
+      }
+      if (photoInput) {
+        photoInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            const url = URL.createObjectURL(file);
+            formPhoto.src = url;
+            cardPhoto.src = url;
+          }
+        });
+      }
+
+      const rows = document.querySelectorAll('#xls-batch-tbody tr[data-vendor]');
+      rows.forEach((row) => {
+        row.addEventListener('click', (e) => {
+          if (e.target.tagName === 'INPUT' || e.target.closest('a') || e.target.closest('label')) return;
+          rows.forEach((r) => r.classList.remove('bg-light-surface-container-low'));
+          row.classList.add('bg-light-surface-container-low');
+          try {
+            const v = JSON.parse(row.getAttribute('data-vendor'));
+            cardId.textContent = v.id;
+            cardName.textContent = v.name;
+            cardSector.textContent = v.sector;
+            cardStall.textContent = v.stall;
+            cardExpiry.textContent = v.expiry;
+            cardPhoto.src = v.photo;
+          } catch (err) {}
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -27,6 +27,10 @@ export const styles = StyleSheet.create({
   pageHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.md },
   pageTitle: { gap: Spacing.xs, flexShrink: 1, minWidth: 0 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.lg },
+  /** Below the breakpoint: preview above the queue, spaced like the page. */
+  stacked: { gap: Spacing.lg },
+  /** The queue with the import progress bar above it while importing. */
+  queueStack: { gap: Spacing.md },
   /** Queue: the wider, left column. */
   queueColumn: { flex: 3, minWidth: 0 },
   previewColumn: { flex: 2, minWidth: 0 },

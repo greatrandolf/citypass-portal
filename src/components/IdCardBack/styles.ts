@@ -59,7 +59,6 @@ export const styles = StyleSheet.create({
     ...shadow,
   },
   sign: { marginTop: 'auto', alignItems: 'center' },
-  signName: { fontFamily: Fonts.cardSemiBold, color: c.accent, textAlign: 'center', ...shadow },
   signOffice: { fontFamily: Fonts.cardSemiBold, color: c.text, textAlign: 'center', ...shadow },
   signOfficeLong: { fontFamily: Fonts.cardItalic, color: c.text, textAlign: 'center', ...shadow },
 });
@@ -88,7 +87,6 @@ export function backSizes(scale: number) {
     bullets: { gap: mm(B.bulletsGap) },
     bulletRow: { gap: mm(B.bulletIndent / 2) },
     bullet: font(B.bulletPt, B.bulletLineHeight),
-    signName: font(B.signNamePt, B.titleLineHeight),
     signOffice: font(B.signOfficePt, B.bodyLineHeight),
     signOfficeLong: font(B.signOfficeLongPt, B.bodyLineHeight),
   });

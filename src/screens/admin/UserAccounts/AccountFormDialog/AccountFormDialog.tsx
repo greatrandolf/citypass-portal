@@ -94,7 +94,13 @@ export function AccountFormDialog({ visible, account, origin, scope, lockTiers, 
           </View>
         }>
         <Banner variant="success" message={`${created.account.name}'s account was created. Share the activation now.`} />
-        <ActivationPanel name={created.account.name} activation={created.activation} origin={origin} />
+        <ActivationPanel
+          name={created.account.name}
+          email={created.account.email}
+          roles={created.account.roles}
+          activation={created.activation}
+          origin={origin}
+        />
       </Dialog>
     );
   }

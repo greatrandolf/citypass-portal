@@ -138,3 +138,46 @@ describe('useVendorForm past expiry', () => {
     expect(result.current.expiryWarning).toBeUndefined();
   });
 });
+
+/** ci-location-live-view AC16 / AC21: the row editor's read-only address (`lockedAddress`). */
+describe('useVendorForm lockedAddress', () => {
+  it('an imported vendor with a blank address can be submitted; without the option it cannot', async () => {
+    const blank = { values: { ...vendorToFormValues(TEST_VENDORS[0]), businessAddress: '', expiryDate: '2027-11-24' }, photoUri: null };
+    expect(blank.values).not.toHaveProperty('businessLocation');
+    const locked = await renderHook(() => useVendorForm(now, blank, { lockedAddress: true }));
+    await act(async () => locked.result.current.setField('businessType', 'Fruit'));
+    let out: ReturnType<typeof locked.result.current.submit> = null;
+    await act(async () => {
+      out = locked.result.current.submit();
+    });
+    expect(out).toMatchObject({ businessType: 'Fruit', businessAddress: '' });
+    expect(out).not.toHaveProperty('businessLocation');
+
+    const open = await renderHook(() => useVendorForm(now, blank));
+    await act(async () => {
+      out = open.result.current.submit();
+    });
+    expect(out).toBeNull();
+    expect(open.result.current.errors.businessAddress).toBe('Enter the business address');
+  });
+});
+
+describe('useVendorForm syncSavedField (ci-location-live-view Addendum B1)', () => {
+  it('moves a saved address into values and baseline, keeping other unsaved edits', async () => {
+    const initial = { values: { ...vendorToFormValues(TEST_VENDORS[0]), expiryDate: '2027-11-24' }, photoUri: null };
+    const { result } = await renderHook(() => useVendorForm(now, initial, { lockedAddress: true }));
+    await act(async () => result.current.syncSavedField('businessAddress', '1 Test Road, Cebu City'));
+    expect(result.current.values.businessAddress).toBe('1 Test Road, Cebu City');
+    expect(result.current.hasFieldChanges).toBe(false);
+
+    await act(async () => result.current.setField('contactNumber', '09170009999'));
+    await act(async () => result.current.syncSavedField('businessAddress', '2 Test Road, Cebu City'));
+    expect(result.current.values).toMatchObject({ businessAddress: '2 Test Road, Cebu City', contactNumber: '09170009999' });
+    expect(result.current.hasFieldChanges).toBe(true);
+    // Reverting the other edit leaves no change: the synced address is part of the baseline.
+    await act(async () => result.current.setField('contactNumber', initial.values.contactNumber));
+    expect(result.current.hasFieldChanges).toBe(false);
+    await act(async () => result.current.reset());
+    expect(result.current.values.businessAddress).toBe('2 Test Road, Cebu City');
+  });
+});

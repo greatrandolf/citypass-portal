@@ -68,6 +68,12 @@ export function toVendorError(error: unknown): VendorError {
       return new VendorError('sequence-exhausted');
     case 'not-found':
       return new VendorError('not-found');
+    case 'aborted':
+      // issueVendor/importVendors ran out of contention retries on the ID counter.
+      return new VendorError('busy');
+    case 'failed-precondition':
+      // The vendor guards (Amendment E) reject edits of a deactivated vendor this way.
+      return new VendorError('deactivated');
     default:
       return new VendorError('unknown');
   }

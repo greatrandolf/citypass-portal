@@ -36,6 +36,9 @@ export type RegistrationFormProps = {
   onCardSideRequest?: (side: CardSide) => void;
 };
 
+/** Visible caption above the next-ID chip: the ID is a preview, the server assigns the final one. */
+export const NEXT_ID_PREVIEW_LABEL = 'Next ID (preview)';
+
 /** The "Add vendor" dialog body: next ID, photo, every field, and "Generate QR & Issue ID". */
 export function RegistrationForm({
   form,
@@ -96,12 +99,24 @@ export function RegistrationForm({
         <Text style={[Typography.bodyMd, styles.headerText, { color: theme.onSurfaceVariant }]}>
           Upload vendor photo and choose the association to issue a QR-verified ID
         </Text>
-        <Text
-          testID="next-vendor-id"
-          accessibilityLabel={nextId ? `Next vendor ID ${nextId}` : 'Next vendor ID loading'}
-          style={[Typography.monoMd, styles.idChip, { backgroundColor: theme.surfaceContainer, color: theme.primary }]}>
-          {nextId === undefined ? '…' : (nextId ?? 'No IDs left')}
-        </Text>
+        <View style={styles.idPreview}>
+          <Text style={[Typography.labelSm, { color: theme.onSurfaceVariant }]}>
+            {NEXT_ID_PREVIEW_LABEL}
+          </Text>
+          {/* A preview only: the server assigns the real ID on save (it may differ if another officer saves first). */}
+          <Text
+            testID="next-vendor-id"
+            accessibilityLabel={
+              nextId === undefined
+                ? 'Next vendor ID preview loading'
+                : nextId
+                  ? `Next vendor ID preview ${nextId}. The final ID is assigned when you save.`
+                  : 'Next vendor ID preview: no IDs left'
+            }
+            style={[Typography.monoMd, styles.idChip, { backgroundColor: theme.surfaceContainer, color: theme.primary }]}>
+            {nextId === undefined ? '…' : (nextId ?? 'No IDs left')}
+          </Text>
+        </View>
       </View>
 
       {error ? <Banner variant="error" message={error} onDismiss={() => setError(null)} testID="issue-error" /> : null}

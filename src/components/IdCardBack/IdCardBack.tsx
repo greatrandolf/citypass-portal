@@ -7,7 +7,6 @@ import { cardScale, DEFAULT_CARD_WIDTH_PX } from '@/constants/id-card-layout';
 import {
   cardEmergencyContact,
   cardTerms,
-  ID_CARD_BACK_SIGNATORY,
   ID_CARD_BACK_SIGNATORY_OFFICE,
   ID_CARD_BACK_SIGNATORY_OFFICE_LONG,
   ID_CARD_EMERGENCY_LABEL,
@@ -30,7 +29,7 @@ function WriteIn({ label, style, testID }: { label: string; style: StyleProp<Vie
 }
 
 /**
- * On-screen back of the CR80 vendor ID card: emergency contact over the photo band, "ID Terms of
+ * On-screen back of the 100 x 150 mm vendor ID card: emergency contact over the photo band, "ID Terms of
  * Use" for the vendor's association, and the City Market signatory, on the city's official back
  * image (photo band at the top, flat light blue below) under the same dark navy tint as the front
  * (`CARD_TINT_OPACITY`), no fade. Styled like the user's sample: Poppins, white text and gold
@@ -104,9 +103,6 @@ export function IdCardBack({ data, style, testID }: IdCardBackProps) {
           </View>
         </View>
         <View style={styles.sign} testID="id-card-back-signatory">
-          <Text style={[styles.signName, s.signName]} testID="id-card-back-signatory-name">
-            {ID_CARD_BACK_SIGNATORY}
-          </Text>
           <Text style={[styles.signOffice, s.signOffice]}>{ID_CARD_BACK_SIGNATORY_OFFICE}</Text>
           <Text style={[styles.signOfficeLong, s.signOfficeLong]}>{ID_CARD_BACK_SIGNATORY_OFFICE_LONG}</Text>
         </View>

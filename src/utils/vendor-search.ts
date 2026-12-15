@@ -1,6 +1,7 @@
 import type { Vendor } from '@/services';
 import { ALL_ASSOCIATIONS, matchesAssociation } from '@/utils/association-filter';
 import { formatDisplayDate } from '@/utils/dates';
+import { ALL_STATUSES, matchesStatus, type VendorStatusFilter } from '@/utils/vendor-status-filter';
 
 /** Fields the queue search looks at. */
 export type SearchableVendor = Pick<
@@ -92,13 +93,19 @@ export function filterVendors<T extends SearchableVendor>(vendors: readonly T[],
 /**
  * The selected vendors a print or export sends: only the selected vendors the queue shows, meaning
  * the association filter (`association`, default ALL) and the search `query`. Selections hidden by
- * either are kept but not printed. List order is kept.
+ * either are kept but not printed. The status filter (`status`, default all; vendor-deactivate
+ * Amendment F) hides vendors the same way. Deactivated vendors (`status: 'revoked'`) are never printed
+ * (vendor-deactivate AC7). List order is kept.
  */
-export function selectedForPrint<T extends SearchableVendor>(
+export function selectedForPrint<T extends SearchableVendor & { status?: Vendor['status'] }>(
   vendors: readonly T[] | undefined,
   selectedIds: ReadonlySet<string>,
   query: string,
   association: string = ALL_ASSOCIATIONS,
+  status: VendorStatusFilter = ALL_STATUSES,
 ): readonly T[] {
-  return filterVendors(vendors ?? [], query).filter((v) => selectedIds.has(v.id) && matchesAssociation(v, association));
+  return filterVendors(vendors ?? [], query).filter(
+    (v) =>
+      selectedIds.has(v.id) && v.status !== 'revoked' && matchesAssociation(v, association) && matchesStatus(v, status),
+  );
 }

@@ -6,6 +6,7 @@ import { PASSWORD_MESSAGES } from '@/utils/password-policy';
 
 import { appRoutes } from '../../../../../jest/app-routes';
 import { TEST_STAFF, type FakeAccountsService, type FakeAuthService } from '../../../../../jest/fakes';
+import { withAllModulesOn } from '../../../../../jest/module-switch';
 
 const mockHash = { token: null as string | null, supported: true };
 jest.mock('../read-activation-hash', () => ({
@@ -46,7 +47,9 @@ describe('ActivateScreen (UA22)', () => {
     expect(await screen.findByText('Charlie Sweeper')).toBeOnTheScreen();
     expect(activationTokenSnapshot).toHaveBeenCalled();
     expect(screen.getByText('sweeper@example.test')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Role: Street Sweepers')).toBeOnTheScreen();
+    // Street Sweepers is a hidden module: no role badge (AC-23).
+    expect(screen.queryByLabelText(/^Role: /)).toBeNull();
+    expect(screen.queryByText(/Street Sweepers/)).toBeNull();
 
     await fireEvent.changeText(screen.getByLabelText('Password'), 'short1');
     await fireEvent.press(screen.getByRole('button', { name: 'Set password and sign in' }));
@@ -61,12 +64,44 @@ describe('ActivateScreen (UA22)', () => {
 
     await fireEvent.changeText(screen.getByLabelText('Confirm password'), PASSWORD);
     await fireEvent.press(screen.getByRole('button', { name: 'Set password and sign in' }));
-    // A street-sweeper-only account lands on its module (street-sweepers feature, landingPath).
-    await waitFor(() => expect(r.getPathname()).toBe('/street-sweepers'));
+    // A street-sweeper-only account lands on the placeholder home while the module is hidden (AC-23).
+    await waitFor(() => expect(r.getPathname()).toBe('/home'));
     expect(redeem).toHaveBeenCalledWith(token, PASSWORD);
     expect(signIn).toHaveBeenCalledWith('sweeper@example.test', PASSWORD);
     expect(redeem.mock.invocationCallOrder[0]).toBeLessThan(signIn.mock.invocationCallOrder[0]);
-    expect(await screen.findByText('District 2 Cleaners — Route Assignment')).toBeOnTheScreen();
+    expect(await screen.findByText('No modules available yet')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Role: /)).toBeNull();
+    expect(screen.queryByText('District 2 Cleaners — Route Assignment')).toBeNull();
+  });
+
+  it('an Admin + Inspector preview shows its badges and the password copy, and lands on /accounts', async () => {
+    const token = fakeAccounts.__issueToken('admin-insp-test-1');
+    const r = await openWith(token);
+    expect(await screen.findByText('Golf Inspector Admin')).toBeOnTheScreen();
+    expect(screen.getByText('golf.admin@example.test')).toBeOnTheScreen();
+    expect(screen.getAllByLabelText(/^Role: /).map((b) => b.props.accessibilityLabel)).toEqual(['Role: Inspector', 'Role: Admin']);
+    expect(
+      screen.getByText('Choose a password for the CityPass portal. You will sign in with your email and this password.'),
+    ).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Password'), PASSWORD);
+    await fireEvent.changeText(screen.getByLabelText('Confirm password'), PASSWORD);
+    await fireEvent.press(screen.getByRole('button', { name: 'Set password and sign in' }));
+    await waitFor(() => expect(r.getPathname()).toBe('/accounts'));
+  });
+
+  describe('with the modules switched on', () => {
+    withAllModulesOn();
+
+    it('a street-sweeper-only preview shows its badge and lands on its module', async () => {
+      const token = fakeAccounts.__issueToken('sweeper-test-1');
+      const r = await openWith(token);
+      expect(await screen.findByText('Charlie Sweeper')).toBeOnTheScreen();
+      expect(screen.getByLabelText('Role: Street Sweepers')).toBeOnTheScreen();
+      await fireEvent.changeText(screen.getByLabelText('Password'), PASSWORD);
+      await fireEvent.changeText(screen.getByLabelText('Confirm password'), PASSWORD);
+      await fireEvent.press(screen.getByRole('button', { name: 'Set password and sign in' }));
+      await waitFor(() => expect(r.getPathname()).toBe('/street-sweepers'));
+    });
   });
 
   it('shows the server password rule inline', async () => {

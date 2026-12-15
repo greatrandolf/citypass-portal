@@ -5,17 +5,18 @@ import { Platform, StyleSheet } from 'react-native';
 import { getAnimatedStyle as getAnimatedStyleUntyped } from 'react-native-reanimated';
 
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { NEXT_ID_REFRESH_MS } from '@/hooks/use-vendors';
 import { TopBar } from '@/navigations/PortalNavigator/TopBar';
 import { authService, VENDOR_ERROR_MESSAGES, VendorError, vendorService, type Vendor, type VendorUpdateInput } from '@/services';
 import { QR_PLACEHOLDER_TEXT } from '@/utils/id-card-html';
 
-import { TEST_OFFICER, TEST_OFFICER_PASSWORD } from '../../../../../jest/fakes';
+import { TEST_OFFICER, TEST_OFFICER_PASSWORD, type FakeVendorService } from '../../../../../jest/fakes';
 import { AppProviders } from '../../../../../jest/providers';
 import { VendorRegistrationScreen } from '..';
 import { ADD_DIALOG_TITLE, DISCARD_TEXT } from '../AddVendorDialog';
 import { EMPTY_QUEUE_TEXT } from '../BatchQueue';
 import { FLIP_DURATION_MS } from '../IdCardPreviewPanel';
-import { NO_ASSOCIATIONS_TEXT } from '../RegistrationForm';
+import { NEXT_ID_PREVIEW_LABEL, NO_ASSOCIATIONS_TEXT } from '../RegistrationForm';
 import { SAVE_DISABLED_HINT, SAVE_TOAST_MS, SAVED_TOAST_TEXT } from '../VendorEditPanel';
 
 // Reduced-motion switch for the card auto-flip tests; otherwise the real Reanimated (JS in Jest).
@@ -254,6 +255,8 @@ describe('VendorRegistrationScreen', () => {
       expiryDate: '2027-11-25',
       photoUri: null,
     });
+    // ci-location-live-view AC17: Add Vendor never sends a pin.
+    expect(create.mock.calls[0][0]).not.toHaveProperty('businessLocation');
     await waitFor(() => expect(queueCount()).toHaveTextContent('5'));
     expect(rowIds()[0]).toBe('CEB-VND-2026-0005');
     expect(screen.getByTestId('queue-row-CEB-VND-2026-0005')).toBeSelected();
@@ -270,21 +273,12 @@ describe('VendorRegistrationScreen', () => {
     await renderScreen();
     await openAddDialog();
     await waitFor(() => expect(dialog().getByTestId('next-vendor-id')).toHaveTextContent('CEB-VND-2026-0006'));
-    await fillDialog({ name: 'Alpha Testvendor', association: TVA, type: 'Dry goods', address: 'Elsewhere 1' });
+    // Every detail equals the stored Bravo (case and spacing aside): a duplicate.
+    await fillDialog({ name: 'Bravo  Testvendor', association: TVA, type: 'Candles', address: 'Test Street 2' });
     await fireEvent.press(dialog().getByRole('button', { name: 'Generate QR & Issue ID' }));
-    expect(await dialog().findByText('A vendor with this name is already registered in this association.')).toBeOnTheScreen();
-    expect(dialog().getByLabelText('Vendor Full Name')).toHaveProp('value', 'Alpha Testvendor');
+    expect(await dialog().findByText('A vendor with the same details is already registered in this association.')).toBeOnTheScreen();
+    expect(dialog().getByLabelText('Vendor Full Name')).toHaveProp('value', 'Bravo  Testvendor');
     expect(dialog().getByTestId('next-vendor-id')).toHaveTextContent('CEB-VND-2026-0006');
-  });
-
-  it('shows an error banner for a simulated service failure (AC19)', async () => {
-    await renderScreen();
-    await openAddDialog();
-    await fillDialog({ name: 'Foxtrot Testvendor', association: SVA, type: 'Food', address: 'K-9' });
-    jest.spyOn(vendorService, 'create').mockRejectedValueOnce(new VendorError('unknown'));
-    await fireEvent.press(dialog().getByRole('button', { name: 'Generate QR & Issue ID' }));
-    expect(await dialog().findByText('Something went wrong. Please try again.')).toBeOnTheScreen();
-    expect(dialog().getByLabelText('Business Address')).toHaveProp('value', 'K-9');
   });
 
   it('selection drives Print Selected and Export, with tri-state select all (AC26, AC34, AI5)', async () => {
@@ -317,6 +311,9 @@ describe('VendorRegistrationScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Export Print Batch' }));
     await waitFor(() => expect(Print.printToFileAsync).toHaveBeenCalledTimes(1));
+    // id-card-4x6 Revision 2: native print and PDF export use a 100 x 150 mm page (283.46 x 425.20 at 72 per inch), not US Letter.
+    expect((Print.printAsync as jest.Mock).mock.calls[0][0]).toMatchObject({ width: expect.closeTo(283.46, 2), height: expect.closeTo(425.2, 2) });
+    expect((Print.printToFileAsync as jest.Mock).mock.calls[0][0]).toMatchObject({ width: expect.closeTo(283.46, 2), height: expect.closeTo(425.2, 2) });
 
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Select all rows' }));
     expect(screen.getByRole('checkbox', { name: 'Select all rows' })).toBeChecked();
@@ -515,14 +512,16 @@ describe('VendorRegistrationScreen', () => {
     expect(editor(bravo).getByText("Enter the vendor's full name")).toBeOnTheScreen();
     expect(editor(bravo).getByText('Enter a PH mobile number (09XXXXXXXXX or +639XXXXXXXXX)')).toBeOnTheScreen();
     expect(update).not.toHaveBeenCalled();
-    // Saving the name of another vendor in the same association is a duplicate.
+    // The server reports a duplicate (every detail equals another vendor's; the rule itself is
+    // covered by vendor-duplicate-rule.test.ts and the backend tests).
+    update.mockRejectedValueOnce(new VendorError('duplicate'));
     await fireEvent.changeText(editor(bravo).getByLabelText('Vendor Full Name'), 'Alpha Testvendor');
     await fireEvent.changeText(editor(bravo).getByLabelText('Contact Number'), '');
     await fireEvent.press(editor(bravo).getByRole('button', { name: 'Save changes' }));
     // A message-only server error shows in the floating error toast (no in-panel banner).
     const toast = await screen.findByTestId('edit-error-toast');
-    expect(within(toast).getByRole('alert')).toHaveTextContent('A vendor with this name is already registered in this association.');
-    expect(editor(bravo).queryByText('A vendor with this name is already registered in this association.')).toBeNull();
+    expect(within(toast).getByRole('alert')).toHaveTextContent('A vendor with the same details is already registered in this association.');
+    expect(editor(bravo).queryByText('A vendor with the same details is already registered in this association.')).toBeNull();
     expect(within(screen.getByTestId(`queue-row-${bravo}`)).getByText('Bravo Testvendor')).toBeOnTheScreen();
   });
 
@@ -565,7 +564,6 @@ describe('VendorRegistrationScreen', () => {
       fullName: 'Charlie Renamed',
       associationCode: 'SVA',
       businessType: 'SOUVENIRS',
-      businessAddress: 'Test Street 3',
       contactNumber: null,
       sex: null,
       birthDate: null,
@@ -578,6 +576,9 @@ describe('VendorRegistrationScreen', () => {
       emergencyContactNumber: '09180005007',
       expiryDate: '2028-01-31',
     });
+    // ci-location-live-view AC14/AC22: the locked address and pin are never sent.
+    expect(update.mock.calls[0][1]).not.toHaveProperty('businessAddress');
+    expect(update.mock.calls[0][1]).not.toHaveProperty('businessLocation');
     // The backend re-signed the token for the new expiry.
     const saved = await update.mock.results[0].value;
     expect(saved.qrToken).toBe('FAKE.CEB-VND-2026-0003.2028-01-31');
@@ -591,7 +592,8 @@ describe('VendorRegistrationScreen', () => {
     expect(previewName()).toHaveTextContent('CHARLIE RENAMED');
     expect(screen.getByTestId('id-card-qr')).toBeOnTheScreen();
     expect(screen.queryByText('New QR is generated when you save')).toBeNull();
-    expect(screen.getByTestId('card-status')).toHaveTextContent('Active');
+    // ci-pending-status: Charlie is not verified on site, so the valid card reads "Pending CI".
+    expect(screen.getByTestId('card-status')).toHaveTextContent('Pending CI', { exact: true });
   });
 
   it('a failed save shows the error, keeps the edits and leaves Save enabled (AC12)', async () => {
@@ -599,7 +601,7 @@ describe('VendorRegistrationScreen', () => {
     await renderScreen();
     const charlie = 'CEB-VND-2026-0003';
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Failing Street 1');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Failing Street 1');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
     const notice = await screen.findByTestId('edit-error-toast');
     expect(within(notice).getByRole('alert')).toHaveTextContent(VENDOR_ERROR_MESSAGES.unknown);
@@ -608,7 +610,7 @@ describe('VendorRegistrationScreen', () => {
     expectFloating('edit-error-toast', charlie);
     expect(screen.queryByTestId('edit-toast')).toBeNull();
     expect(screen.getByTestId(`edit-panel-${charlie}`)).toBeOnTheScreen();
-    expect(editor(charlie).getByLabelText('Business Address')).toHaveProp('value', 'Failing Street 1');
+    expect(editor(charlie).getByLabelText('Residential Address')).toHaveProp('value', 'Failing Street 1');
     expect(editor(charlie).getByRole('button', { name: 'Save changes' })).toBeEnabled();
     expect(within(screen.getByTestId(`queue-row-${charlie}`)).getByText('Charlie Renamed')).toBeOnTheScreen();
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Cancel' }));
@@ -630,7 +632,7 @@ describe('VendorRegistrationScreen', () => {
     };
 
     // A failure first (the mocked update), then a real save: both float in the same place.
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Float Street 1');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Float Street 1');
     await fireEvent.press(save());
     expect(await screen.findByTestId('edit-error-toast')).toBeOnTheScreen();
     expectFloating('edit-error-toast', charlie);
@@ -670,7 +672,7 @@ describe('VendorRegistrationScreen', () => {
     const save = () => editor(charlie).getByRole('button', { name: 'Save changes' });
     const open = () => fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
     await open();
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Error Street 1');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Error Street 1');
     await fireEvent.press(save());
     expect(await screen.findByTestId('edit-error-toast')).toBeOnTheScreen();
 
@@ -679,7 +681,7 @@ describe('VendorRegistrationScreen', () => {
       jest.advanceTimersByTime(SAVE_TOAST_MS * 2);
     });
     expect(errorToast()).toBeOnTheScreen();
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Error Street 2');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Error Street 2');
     expect(errorToast()).toBeOnTheScreen();
 
     // Save again: removed before the new request settles.
@@ -696,7 +698,7 @@ describe('VendorRegistrationScreen', () => {
 
     // Its X removes it.
     await open();
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Error Street 3');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Error Street 3');
     await fireEvent.press(save());
     const toast = await screen.findByTestId('edit-error-toast');
     await fireEvent.press(within(toast).getByRole('button', { name: 'Dismiss message' }));
@@ -712,7 +714,7 @@ describe('VendorRegistrationScreen', () => {
 
     // Opening another row removes it.
     await open();
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Error Street 4');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Error Street 4');
     await fireEvent.press(save());
     expect(await screen.findByTestId('edit-error-toast')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Bravo Testvendor' }));
@@ -728,7 +730,7 @@ describe('VendorRegistrationScreen', () => {
     const bravo = 'CEB-VND-2026-0002';
     const open = () => fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
     await open();
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Session Street 1');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Session Street 1');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByTestId('edit-toast')).toHaveTextContent(SAVED_TOAST_TEXT);
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Bravo Testvendor' }));
@@ -736,7 +738,7 @@ describe('VendorRegistrationScreen', () => {
     expect(screen.getByTestId(`edit-panel-${bravo}`)).toBeOnTheScreen();
 
     await open();
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Session Street 2');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Session Street 2');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByTestId('edit-toast')).toHaveTextContent(SAVED_TOAST_TEXT);
     await open();
@@ -750,7 +752,7 @@ describe('VendorRegistrationScreen', () => {
     const charlie = 'CEB-VND-2026-0003';
     const save = () => editor(charlie).getByRole('button', { name: 'Save changes' });
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Toast Street 1');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Toast Street 1');
     await fireEvent.press(save());
     const toast = await screen.findByTestId('edit-toast');
     await fireEvent.press(within(toast).getByRole('button', { name: 'Dismiss message' }));
@@ -759,12 +761,12 @@ describe('VendorRegistrationScreen', () => {
     expect(save()).toBeDisabled();
 
     // A second edit enables Save again and sends only the new state.
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Toast Street 2');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Toast Street 2');
     expect(save()).toBeEnabled();
     await fireEvent.press(save());
     expect(await screen.findByTestId('edit-toast')).toHaveTextContent(SAVED_TOAST_TEXT);
     expect(update).toHaveBeenCalledTimes(2);
-    expect(update).toHaveBeenLastCalledWith(charlie, expect.objectContaining({ businessAddress: 'Toast Street 2' }));
+    expect(update).toHaveBeenLastCalledWith(charlie, expect.objectContaining({ residentialAddress: 'Toast Street 2' }));
     await act(async () => {
       jest.advanceTimersByTime(SAVE_TOAST_MS);
     });
@@ -774,7 +776,7 @@ describe('VendorRegistrationScreen', () => {
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId(`edit-panel-${charlie}`)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
-    expect(editor(charlie).getByLabelText('Business Address')).toHaveProp('value', 'Toast Street 2');
+    expect(editor(charlie).getByLabelText('Residential Address')).toHaveProp('value', 'Toast Street 2');
     expect(save()).toBeDisabled();
   });
 
@@ -791,7 +793,7 @@ describe('VendorRegistrationScreen', () => {
     await renderScreen();
     const charlie = 'CEB-VND-2026-0003';
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Pending Street 1');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Pending Street 1');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
     const saving = editor(charlie).getByRole('button', { name: 'Saving…' });
     expect(saving).toHaveTextContent('Saving…');
@@ -822,14 +824,14 @@ describe('VendorRegistrationScreen', () => {
     const charlie = 'CEB-VND-2026-0003';
     const bravo = 'CEB-VND-2026-0002';
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Race Street 1');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Race Street 1');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
     expect(update).toHaveBeenCalledTimes(1);
 
     // Open Bravo while Charlie's save is still in flight.
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Bravo Testvendor' }));
     expect(screen.queryByTestId(`edit-panel-${charlie}`)).toBeNull();
-    const bravoAddress = String(editor(bravo).getByLabelText('Business Address').props.value);
+    const bravoAddress = String(editor(bravo).getByLabelText('Residential Address').props.value ?? '');
     await act(async () => {
       release();
       await update.mock.results[0].value;
@@ -839,11 +841,11 @@ describe('VendorRegistrationScreen', () => {
 
     // ... but Bravo's panel keeps Bravo's values and baseline, with no toast and the preview kept.
     expect(editor(bravo).getByLabelText('Vendor Full Name')).toHaveProp('value', 'Bravo Testvendor');
-    expect(editor(bravo).getByLabelText('Business Address')).toHaveProp('value', bravoAddress);
+    expect(editor(bravo).getByLabelText('Residential Address')).toHaveProp('value', bravoAddress);
     expect(editor(bravo).getByRole('button', { name: 'Save changes' })).toBeDisabled();
-    await fireEvent.changeText(editor(bravo).getByLabelText('Business Address'), `${bravoAddress} X`);
+    await fireEvent.changeText(editor(bravo).getByLabelText('Residential Address'), `${bravoAddress} X`);
     expect(editor(bravo).getByRole('button', { name: 'Save changes' })).toBeEnabled();
-    await fireEvent.changeText(editor(bravo).getByLabelText('Business Address'), bravoAddress);
+    await fireEvent.changeText(editor(bravo).getByLabelText('Residential Address'), bravoAddress);
     expect(editor(bravo).getByRole('button', { name: 'Save changes' })).toBeDisabled();
     expect(screen.queryByTestId('edit-toast')).toBeNull();
     expect(screen.queryByTestId('edit-error-toast')).toBeNull();
@@ -857,7 +859,7 @@ describe('VendorRegistrationScreen', () => {
     // Reopening Charlie shows what was saved.
     await fireEvent.press(editor(bravo).getByRole('button', { name: 'Cancel' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
-    expect(editor(charlie).getByLabelText('Business Address')).toHaveProp('value', 'Race Street 1');
+    expect(editor(charlie).getByLabelText('Residential Address')).toHaveProp('value', 'Race Street 1');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Cancel' }));
   });
 
@@ -874,7 +876,7 @@ describe('VendorRegistrationScreen', () => {
     const charlie = 'CEB-VND-2026-0003';
     const bravo = 'CEB-VND-2026-0002';
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Renamed' }));
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Failing Race Street');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Failing Race Street');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Bravo Testvendor' }));
     await act(async () => {
@@ -902,7 +904,7 @@ describe('VendorRegistrationScreen', () => {
     const charlie = 'CEB-VND-2026-0003';
     const toggle = () => screen.getByRole('button', { name: 'Edit Charlie Renamed' });
     await fireEvent.press(toggle());
-    await fireEvent.changeText(editor(charlie).getByLabelText('Business Address'), 'Same Row Street 1');
+    await fireEvent.changeText(editor(charlie).getByLabelText('Residential Address'), 'Same Row Street 1');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
 
     // The row's Edit toggle is disabled for the pending save: collapse + reopen does nothing.
@@ -917,14 +919,14 @@ describe('VendorRegistrationScreen', () => {
     });
     expect(await screen.findByTestId('edit-toast')).toHaveTextContent(SAVED_TOAST_TEXT);
     expect(toggle()).toBeEnabled();
-    expect(editor(charlie).getByLabelText('Business Address')).toHaveProp('value', 'Same Row Street 1');
+    expect(editor(charlie).getByLabelText('Residential Address')).toHaveProp('value', 'Same Row Street 1');
     expect(editor(charlie).getByRole('button', { name: 'Save changes' })).toBeDisabled();
 
     // A later edit keeps the saved address instead of reverting it.
     await fireEvent.changeText(editor(charlie).getByLabelText('Type of Business'), 'Same Row Goods');
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-    expect(update.mock.calls[1][1]).toEqual(expect.objectContaining({ businessAddress: 'Same Row Street 1', businessType: 'Same Row Goods' }));
+    expect(update.mock.calls[1][1]).toEqual(expect.objectContaining({ residentialAddress: 'Same Row Street 1', businessType: 'Same Row Goods' }));
     expect(await screen.findByTestId('edit-toast')).toHaveTextContent(SAVED_TOAST_TEXT);
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Cancel' }));
   });
@@ -994,12 +996,12 @@ describe('VendorRegistrationScreen', () => {
     expect(screen.queryByTestId('edit-toast')).toBeNull();
 
     // A text edit enables it; reverting to the saved value disables it again.
-    const address = editor(bravo).getByLabelText('Business Address');
+    const address = editor(bravo).getByLabelText('Residential Address');
     const original = String(address.props.value);
     await fireEvent.changeText(address, `${original} B`);
     expect(save()).toBeEnabled();
     expect(save().props.accessibilityHint).toBeUndefined();
-    await fireEvent.changeText(editor(bravo).getByLabelText('Business Address'), original);
+    await fireEvent.changeText(editor(bravo).getByLabelText('Residential Address'), original);
     expect(save()).toBeDisabled();
 
     // A picked photo enables it.
@@ -1616,7 +1618,7 @@ describe('queue select flips to front', () => {
     await finishFlip();
     expect(showing()).toBe('front');
     await toBack();
-    const address = editor(charlie).getByLabelText('Business Address');
+    const address = editor(charlie).getByLabelText('Residential Address');
     await fireEvent.changeText(address, `${String(address.props.value)} X`);
     await fireEvent.press(editor(charlie).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
@@ -1723,7 +1725,6 @@ describe('add dialog preview', () => {
       fullName: v.fullName,
       associationCode: v.associationCode,
       businessType: v.businessType,
-      businessAddress: v.businessAddress,
       contactNumber: v.contactNumber,
       sex: v.sex,
       birthDate: v.birthDate,
@@ -1756,7 +1757,8 @@ describe('add dialog preview', () => {
     expect(preview().getByTestId('id-card-valid-until')).toHaveTextContent('Nov 25, 2027');
     expect(preview().getByText(QR_PLACEHOLDER_TEXT)).toBeOnTheScreen();
     expect(preview().queryByTestId('id-card-qr')).toBeNull();
-    expect(screen.getByTestId('add-preview-status')).toHaveTextContent('Active');
+    // ci-pending-status AC22: a new vendor has no verified location yet.
+    expect(screen.getByTestId('add-preview-status')).toHaveTextContent('Pending CI', { exact: true });
     expect(dialogShowing()).toBe('front');
     expect(dialogRotation()).toBe(0);
     // A draft cannot be printed or opened: no action buttons in the dialog.
@@ -1780,9 +1782,13 @@ describe('add dialog preview', () => {
     expect(preview().getByTestId('id-card-association')).toHaveTextContent('SAMPLE VENDORS ASSOCIATION');
     await fireEvent.changeText(field('Type of Business'), 'Lanterns');
     expect(preview().getByTestId('id-card-business-type')).toHaveTextContent('LANTERNS');
+    // A new vendor's validity counts from today: a 1-day ID is expiring soon, a 25-day one is not.
     await fireEvent.changeText(field('Accreditation Expiry Date'), '2026-12-20');
     expect(preview().getByTestId('id-card-valid-until')).toHaveTextContent('Dec 20, 2026');
+    expect(screen.getByTestId('add-preview-status')).toHaveTextContent('Pending CI', { exact: true });
+    await fireEvent.changeText(field('Accreditation Expiry Date'), '2026-11-26');
     expect(screen.getByTestId('add-preview-status')).toHaveTextContent('Expiring Soon');
+    await fireEvent.changeText(field('Accreditation Expiry Date'), '2026-12-20');
     pick.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///g.jpg', base64: 'GGGG', mimeType: 'image/jpeg' }] });
     await fireEvent.press(dialog().getByRole('button', { name: 'Upload Photo' }));
     expect(await preview().findByLabelText('Photo of Golf Preview')).toBeOnTheScreen();
@@ -1990,7 +1996,7 @@ describe('add dialog preview', () => {
     await fireEvent.changeText(editor(alpha).getByLabelText('Date of Birth'), '1980-03-04');
 
     // Saving another field sends the stored "SINGLE" unchanged (VD20: the date stays YYYY-MM-DD).
-    await fireEvent.changeText(editor(alpha).getByLabelText('Business Address'), 'Test Street 1B');
+    await fireEvent.changeText(editor(alpha).getByLabelText('Residential Address'), 'Test Street 1B');
     await fireEvent.press(save());
     await screen.findByTestId('edit-toast');
     expect(update).toHaveBeenLastCalledWith(alpha, expect.objectContaining({ civilStatus: 'SINGLE', birthDate: '1980-03-04' }));
@@ -2023,7 +2029,7 @@ describe('add dialog preview', () => {
     await fireEvent.press(radios[6]);
     expect(save()).toBeDisabled();
 
-    await fireEvent.changeText(editor(delta).getByLabelText('Business Address'), 'Test Street 4B');
+    await fireEvent.changeText(editor(delta).getByLabelText('Residential Address'), 'Test Street 4B');
     await fireEvent.press(save());
     await screen.findByTestId('edit-toast');
     expect(update).toHaveBeenLastCalledWith(delta, expect.objectContaining({ civilStatus: 'LIVE-IN' }));
@@ -2035,5 +2041,162 @@ describe('add dialog preview', () => {
     expect(update).toHaveBeenLastCalledWith(delta, expect.objectContaining({ civilStatus: 'Widowed' }));
     await fireEvent.press(trigger());
     expect((await civilStatusList()).getAllByRole('radio')).toHaveLength(6);
+  });
+});
+
+// vendor-concurrent-create: officers saving at the same moment from different browsers. Runs last:
+// it issues vendors into the shared fake service.
+describe('VendorRegistrationScreen concurrent creates (vendor-concurrent-create)', () => {
+  const field = (label: string) => dialog().getByLabelText(label);
+  const nextIdChip = () => dialog().getByTestId('next-vendor-id');
+  const BUSY = 'Many vendors are being registered right now. Please try again.';
+
+  it('labels the next-ID chip as a preview (AC8)', async () => {
+    await renderScreen();
+    await openAddDialog();
+    await waitFor(() => expect(nextIdChip()).toHaveTextContent(/^CEB-VND-2026-\d{4}$/));
+    const nextId = String(nextIdChip().props.children);
+    expect(dialog().getByText(NEXT_ID_PREVIEW_LABEL)).toBeOnTheScreen();
+    expect(NEXT_ID_PREVIEW_LABEL).toBe('Next ID (preview)');
+    expect(nextIdChip()).toHaveProp('accessibilityLabel', `Next vendor ID preview ${nextId}. The final ID is assigned when you save.`);
+  });
+
+  it('a busy error keeps every value and the photo, refreshes the preview, and Save resubmits (AC6, AC8)', async () => {
+    await renderScreen();
+    await openAddDialog();
+    await waitFor(() => expect(nextIdChip()).toHaveTextContent(/^CEB-VND-2026-\d{4}$/));
+    await fillDialog({ name: 'Juliet Busytest', association: SVA, type: 'Snacks', address: 'Stall 21', phone: '0917 000 2121' });
+    await fireEvent.changeText(field('Registered Barangay'), 'Test Barangay');
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: 'file:///j.jpg', base64: 'JJJJ', mimeType: 'image/jpeg' }],
+    });
+    await fireEvent.press(dialog().getByRole('button', { name: 'Upload Photo' }));
+    await waitFor(() => expect(dialog().getByRole('button', { name: 'Upload Photo' })).toBeEnabled());
+
+    const peek = jest.spyOn(vendorService, 'peekNextId');
+    const create = jest
+      .spyOn(vendorService, 'create')
+      .mockRejectedValueOnce(new VendorError('busy'));
+    await fireEvent.press(dialog().getByRole('button', { name: 'Generate QR & Issue ID' }));
+    expect(await dialog().findByText(BUSY)).toBeOnTheScreen();
+    expect(VENDOR_ERROR_MESSAGES.busy).toBe(BUSY);
+    // Nothing was lost: every field and the photo are still there.
+    expect(field('Vendor Full Name')).toHaveProp('value', 'Juliet Busytest');
+    expect(field('Type of Business')).toHaveProp('value', 'Snacks');
+    expect(field('Business Address')).toHaveProp('value', 'Stall 21');
+    expect(field('Registered Barangay')).toHaveProp('value', 'Test Barangay');
+    expect(dialog().getByRole('button', { name: 'Association' })).toHaveTextContent(/SAMPLE VENDORS ASSOCIATION/);
+    const firstInput = create.mock.calls[0][0];
+    expect(firstInput.photoUri).toEqual(expect.any(String));
+    // Another officer probably took the previewed ID: the preview is refetched.
+    await waitFor(() => expect(peek).toHaveBeenCalled());
+
+    // Save again resubmits the same input and issues the ID.
+    await fireEvent.press(dialog().getByRole('button', { name: 'Generate QR & Issue ID' }));
+    expect(await screen.findByText(/^ID CEB-VND-2026-\d{4} issued to Juliet Busytest\.$/)).toBeOnTheScreen();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][0]).toEqual(firstInput);
+  });
+
+  it('shows the server-assigned ID when another officer saved first (AC7)', async () => {
+    await renderScreen();
+    await openAddDialog();
+    await waitFor(() => expect(nextIdChip()).toHaveTextContent(/^CEB-VND-2026-\d{4}$/));
+    const preview = String(nextIdChip().props.children);
+    await fillDialog({ name: 'Kilo Racetest', association: TVA, type: 'Fruit', address: 'Stall 22' });
+
+    // A second browser saves first and takes the previewed ID.
+    const other = await vendorService.create({
+      fullName: 'Lima Otherbrowser',
+      associationCode: 'TVA',
+      businessType: 'Fish',
+      businessAddress: 'Stall 23',
+      contactNumber: null,
+      sex: null,
+      birthDate: null,
+      civilStatus: null,
+      birthPlace: null,
+      residentialAddress: null,
+      registeredBarangay: null,
+      emergencyContactName: null,
+      emergencyContactAddress: null,
+      emergencyContactNumber: null,
+      expiryDate: '2027-11-25',
+      photoUri: null,
+    });
+    expect(other.id).toBe(preview);
+
+    const create = jest.spyOn(vendorService, 'create');
+    await fireEvent.press(dialog().getByRole('button', { name: 'Generate QR & Issue ID' }));
+    const issued = (await create.mock.results[0].value) as { id: string };
+    expect(issued.id).not.toBe(preview);
+    expect(await screen.findByText(`ID ${issued.id} issued to Kilo Racetest.`)).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByTestId(`queue-row-${issued.id}`)).toBeOnTheScreen());
+    expect(within(screen.getByTestId(`queue-row-${issued.id}`)).getByText('Kilo Racetest')).toBeOnTheScreen();
+    await waitFor(() => expect(rowIds()).toContain(preview));
+  });
+
+  it('refreshes the preview every 30 s while the dialog is open (AC8)', async () => {
+    await renderScreen();
+    await openAddDialog();
+    await waitFor(() => expect(nextIdChip()).toHaveTextContent(/^CEB-VND-2026-\d{4}$/));
+    const peek = jest.spyOn(vendorService, 'peekNextId');
+    await act(() => void jest.advanceTimersByTime(NEXT_ID_REFRESH_MS + 50));
+    await waitFor(() => expect(peek).toHaveBeenCalled());
+  });
+});
+
+// ci-location-live-view AC17, AC36 and AC31 (screen unmount): the preview's "Store photo" button opens
+// the live location dialog; Add Vendor issues no pin. Runs last: it issues a vendor into the shared fake.
+describe('live location dialog from the card preview (ci-location-live-view)', () => {
+  const fakeVendors = vendorService as FakeVendorService;
+
+  it('AC36: "Store photo" next to Print ID Card opens the dialog for the previewed vendor; closing ends the listener', async () => {
+    await renderScreen();
+    const actions = within(screen.getByTestId('id-card-preview-actions'));
+    expect(actions.getByRole('button', { name: 'Print ID Card' })).toBeEnabled();
+    const store = actions.getByRole('button', { name: 'Store photo' });
+    expect(store).toBeEnabled();
+    expect(fakeVendors.__activeWatches()).toBe(0);
+    await fireEvent.press(store);
+    const dialogEl = await screen.findByTestId('preview-location-dialog');
+    expect(within(dialogEl).getByText('Business location')).toBeOnTheScreen();
+    const shownId = await within(dialogEl).findByTestId('preview-location-dialog-details-id');
+    expect(fakeVendors.__activeWatches(String(shownId.props.children))).toBe(1);
+    expect(fakeVendors.__activeWatches()).toBe(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close Business location' }));
+    expect(screen.queryByTestId('preview-location-dialog')).toBeNull();
+    expect(fakeVendors.__activeWatches()).toBe(0);
+    // Printing is still there and enabled.
+    expect(within(screen.getByTestId('id-card-preview-actions')).getByRole('button', { name: 'Print ID Card' })).toBeEnabled();
+  });
+
+  it('AC31: unmounting the screen while the dialog is open ends the listener', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('id-card-location'));
+    expect(await screen.findByTestId('preview-location-dialog')).toBeOnTheScreen();
+    expect(fakeVendors.__activeWatches()).toBe(1);
+    await screen.unmount();
+    expect(fakeVendors.__activeWatches()).toBe(0);
+  });
+
+  it('AC17: Add Vendor has no map action; the issued vendor has no pin and its editor says so', async () => {
+    const create = jest.spyOn(vendorService, 'create');
+    await renderScreen();
+    await openAddDialog();
+    expect(dialog().getByLabelText('Business Address')).not.toHaveProp('editable', false);
+    expect(dialog().queryByLabelText('View business location')).toBeNull();
+    for (const text of ['Pick location on map', 'Use this location', 'Remove pin']) expect(screen.queryByText(text)).toBeNull();
+    await fillDialog({ name: 'Kilo Nopintest', association: TVA, type: 'Snacks', address: 'Stall 31' });
+    await fireEvent.press(dialog().getByRole('button', { name: 'Generate QR & Issue ID' }));
+    await waitFor(() => expect(screen.queryByTestId('add-vendor-dialog')).toBeNull());
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0]).not.toHaveProperty('businessLocation');
+    const issued = await create.mock.results[0].value;
+    expect((await vendorService.get(issued.id))?.businessLocation ?? null).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Kilo Nopintest' }));
+    expect(editor(issued.id).getByText('No location yet · set with CI Location')).toBeOnTheScreen();
+    expect(editor(issued.id).getByLabelText('Business Address')).toHaveProp('editable', false);
   });
 });

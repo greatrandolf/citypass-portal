@@ -41,7 +41,8 @@ describe('landing on / by role (UA15)', () => {
     ['officer', '/vendors', REGISTRATION],
     ['adminOfficer', '/vendors', REGISTRATION],
     ['admin', '/accounts', 'Create staff accounts, choose their roles, and share activation links.'],
-    ['streetSweeper', '/street-sweepers', 'District 2 Cleaners — Route Assignment'],
+    // Street Sweepers is hidden by the module switch: a sweeper lands on the placeholder home.
+    ['streetSweeper', '/home', NO_MODULES],
     ['ccto', '/home', NO_MODULES],
     ['inspector', '/home', NO_MODULES],
   ] as const)('%s lands on %s', async (who, path, text) => {
@@ -66,7 +67,9 @@ describe('landing on / by role (UA15)', () => {
     expect(await screen.findByText(NO_MODULES)).toBeOnTheScreen();
     expect(r.getPathname()).toBe('/home');
     expect(screen.getByTestId('no-modules-card')).toHaveTextContent(/Test Ccto/);
-    expect(screen.getByLabelText('Role: CCTO Personnel')).toBeOnTheScreen();
+    // CCTO Personnel is a hidden module: no role badge.
+    expect(screen.queryByLabelText(/^Role: /)).toBeNull();
+    expect(screen.queryByText('CCTO Personnel')).toBeNull();
   });
 });
 
@@ -89,9 +92,11 @@ describe('role guards (UA16)', () => {
     expect(r.getPathname()).toBe('/home');
     expect(screen.queryByRole('link', { name: 'Registration & Issuance' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Vendor Management' })).toBeNull();
-    // Modules the user cannot open are hidden; only not-yet-built ones say "coming soon".
+    // Modules the user cannot open are hidden, and so are switched-off modules (CCTO "coming soon").
     expect(screen.queryByRole('link', { name: /Street Sweepers/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'CCTO Personnel, coming soon' })).toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: /CCTO Personnel/ })).toBeNull();
+    // No module is left, so the "Accreditation Modules" group is not rendered (D9).
+    expect(screen.queryByText('Accreditation Modules')).toBeNull();
     // The admin's own navigation: account menu → User Accounts (Amendment A).
     expectNoSidebarAdministration();
     await fireEvent.press((await openAccountMenu()).getByRole('menuitem', { name: 'User Accounts' }));
@@ -114,13 +119,13 @@ describe('role guards (UA16)', () => {
   });
 
   it('limited roles show their roles in the account menu instead of a desk', async () => {
-    fakeAuth.__signInAs(TEST_STAFF.streetSweeper);
+    fakeAuth.__signInAs(TEST_STAFF.inspector);
     await renderRouter(appRoutes(), { initialUrl: '/home' });
     expect(await screen.findByText(NO_MODULES)).toBeOnTheScreen();
     const trigger = screen.getByTestId('topbar-account-menu');
-    expect(within(trigger).getByText('Street Sweepers')).toBeOnTheScreen();
+    expect(within(trigger).getByText('Inspector')).toBeOnTheScreen();
     await fireEvent.press(trigger);
-    expect(within(await screen.findByTestId('account-menu-profile')).getByText('Street Sweepers')).toBeOnTheScreen();
+    expect(within(await screen.findByTestId('account-menu-profile')).getByText('Inspector')).toBeOnTheScreen();
     expect(screen.queryByText('Market Admin Desk')).toBeNull();
     expect(screen.getByLabelText('Office of the City Market Administrator / Home')).toBeOnTheScreen();
   });

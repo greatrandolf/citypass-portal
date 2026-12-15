@@ -49,6 +49,16 @@ export const ICONS = {
   add: { ios: 'plus', material: 'add' },
   undo: { ios: 'arrow.uturn.backward', material: 'undo' },
   'my-location': { ios: 'scope', material: 'my_location' },
+  // Inspection Reports (inspector-reports-log); the result icons mirror the Verifier's.
+  report: { ios: 'exclamationmark.octagon', material: 'report' },
+  photo: { ios: 'photo', material: 'photo' },
+  'gpp-bad': { ios: 'xmark.shield', material: 'gpp_bad' },
+  'sync-problem': { ios: 'exclamationmark.arrow.triangle.2.circlepath', material: 'sync_problem' },
+  block: { ios: 'nosign', material: 'block' },
+  'location-on': { ios: 'mappin.and.ellipse', material: 'location_on' },
+  // Business location map pin (business-location-map).
+  'add-location': { ios: 'mappin.circle', material: 'add_location_alt' },
+  'filter-list': { ios: 'line.3.horizontal.decrease', material: 'filter_list' },
 } as const satisfies Record<string, { ios: SFSymbol; material: AndroidSymbol }>;
 
 export type IconName = keyof typeof ICONS;

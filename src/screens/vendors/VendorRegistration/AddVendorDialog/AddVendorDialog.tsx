@@ -9,6 +9,7 @@ import { Breakpoints, useBreakpoint } from '@packages/responsive';
 import type { VendorFormState } from '@/hooks/use-vendor-form';
 import type { Association, IssuedVendor } from '@/services';
 import { getExpiryStatus } from '@/utils/expiry';
+import { cardStatus } from '@/utils/vendor-display-status';
 
 import { IdCardPreviewPanel, type CardSide } from '../IdCardPreviewPanel';
 import { RegistrationForm } from '../RegistrationForm';
@@ -87,7 +88,8 @@ export function AddVendorDialog({
   const preview = (
     <IdCardPreviewPanel
       data={draftCardData(form.values, form.photoUri, nextId, associations)}
-      status={getExpiryStatus(form.values.expiryDate, new Date())}
+      // A new vendor has no verified location yet: a valid expiry previews as Pending CI.
+      status={cardStatus(getExpiryStatus(form.values.expiryDate, new Date()), false)}
       isDraft
       side={cardSide}
       onSideChange={setCardSide}

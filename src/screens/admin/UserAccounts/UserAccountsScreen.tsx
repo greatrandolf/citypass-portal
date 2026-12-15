@@ -14,8 +14,9 @@ import { useAccountsQuery, useRegenerateActivation, useSetAccountActive } from '
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { AccountsError, ACCOUNTS_ERROR_MESSAGES, portalOrigin, type Account, type AccountWithActivation } from '@/services';
-import { grantableRoles, scopeOf, type AccountScope } from '@/utils/account-scope';
+import { scopeOf, visibleGrantableRoles, type AccountScope } from '@/utils/account-scope';
 import { filterAccounts } from '@/utils/account-search';
+import { activationModeFor } from '@/utils/activation-mode';
 
 import { AccountFormDialog } from './AccountFormDialog';
 import { AccountRow } from './AccountRow';
@@ -33,6 +34,13 @@ const NO_SCOPE: AccountScope = { tier: 'admin', modules: [] };
 
 type Confirm = { kind: 'regenerate' | 'deactivate'; account: Account };
 type Notice = { variant: 'success' | 'error'; message: string };
+
+/** Portal-only accounts get a link and no QR code (see ActivationPanel). */
+export function regenerateMessage(account: Pick<Account, 'name' | 'roles'>): string {
+  return activationModeFor(account.roles) === 'web'
+    ? `${REGENERATE_CONFIRM_TEXT} A new single-use link valid for 24 hours will be created for ${account.name}.`
+    : `${REGENERATE_CONFIRM_TEXT} A new single-use link and QR code valid for 24 hours will be created for ${account.name}.`;
+}
 
 function errorText(error: unknown): string {
   return error instanceof AccountsError ? error.message : ACCOUNTS_ERROR_MESSAGES.unknown;
@@ -63,7 +71,8 @@ export function UserAccountsScreen() {
   const visible = useMemo(() => filterAccounts(accounts.data ?? [], search), [accounts.data, search]);
   const selfId = session?.officer.id;
   const scope = scopeOf(session?.roles) ?? NO_SCOPE;
-  const canCreate = grantableRoles(scope).length > 0;
+  // Only roles the portal shows count: an Admin whose modules are all hidden has nothing to assign.
+  const canCreate = visibleGrantableRoles(scope).length > 0;
 
   const openForm = (account: Account | null) => setForm({ account });
   const closeConfirm = () => {
@@ -196,7 +205,7 @@ export function UserAccountsScreen() {
         title={confirm?.kind === 'regenerate' ? 'Regenerate activation?' : `Deactivate ${confirm?.account.name ?? ''}?`}
         message={
           confirm?.kind === 'regenerate'
-            ? `${REGENERATE_CONFIRM_TEXT} A new single-use link and QR code valid for 24 hours will be created for ${confirm.account.name}.`
+            ? regenerateMessage(confirm.account)
             : `${confirm?.account.name ?? ''} will be signed out and can't sign in to the portal or the Verifier until reactivated. Their phone PIN stops working.`
         }
         confirmLabel={confirm?.kind === 'regenerate' ? 'Regenerate' : 'Deactivate'}
@@ -219,7 +228,13 @@ export function UserAccountsScreen() {
               <Button label="Done" onPress={() => setActivation(null)} testID="activation-done" />
             </View>
           }>
-          <ActivationPanel name={activation.account.name} activation={activation.activation} origin={origin} />
+          <ActivationPanel
+            name={activation.account.name}
+            email={activation.account.email}
+            roles={activation.account.roles}
+            activation={activation.activation}
+            origin={origin}
+          />
         </Dialog>
       ) : null}
     </ScrollView>

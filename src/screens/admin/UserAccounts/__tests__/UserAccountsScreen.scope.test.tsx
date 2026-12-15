@@ -1,10 +1,12 @@
 /** UA50 (Amendment A): the account list follows the viewer's scope; badges and scope errors. Synthetic fakes only. */
-import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
 import { AccountsError, accountsService, authService, OUT_OF_SCOPE_MESSAGE } from '@/services';
 
 import { appRoutes } from '../../../../../jest/app-routes';
 import { TEST_ACCOUNTS, TEST_STAFF, type FakeAccountsService, type FakeAuthService, type FakeStaff } from '../../../../../jest/fakes';
+import { withAllModulesOn } from '../../../../../jest/module-switch';
+import { NO_VISIBLE_MODULES_HINT } from '../RoleChecklist';
 import { NO_MODULES_TO_ASSIGN_TEXT } from '../UserAccountsScreen';
 
 jest.mock('@packages/responsive', () => {
@@ -79,5 +81,40 @@ describe('scope errors and empty scope (UA50)', () => {
     expect(await screen.findByText('No accounts yet')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'New account' })).toBeDisabled();
     expect(screen.getByTestId('new-account-hint')).toHaveTextContent(NO_MODULES_TO_ASSIGN_TEXT);
+  });
+});
+
+describe('an Admin whose modules are all hidden (adminSweeper, AC-24)', () => {
+  it('lands on /accounts with New account disabled and the "no modules" hint', async () => {
+    fakeAuth.__signInAs(TEST_STAFF.adminSweeper);
+    const r = await renderRouter(appRoutes(), { initialUrl: '/' });
+    expect(await screen.findByText('Charlie Sweeper')).toBeOnTheScreen();
+    expect(r.getPathname()).toBe('/accounts');
+    expect(screen.getByRole('button', { name: 'New account' })).toBeDisabled();
+    expect(screen.getByTestId('new-account-hint')).toHaveTextContent(NO_MODULES_TO_ASSIGN_TEXT);
+    expect(screen.queryByText(/Street Sweepers|CCTO Personnel/)).toBeNull();
+  });
+
+  it('Edit shows no enabled box and the "no visible modules" hint; a name change keeps the roles', async () => {
+    const update = jest.spyOn(accountsService, 'update');
+    await listedAs(TEST_STAFF.adminSweeper);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Sweeper' }));
+    const dialog = within(await screen.findByTestId('account-dialog'));
+    for (const c of dialog.getAllByRole('checkbox')) expect(c).toBeDisabled();
+    expect(dialog.getByTestId('role-no-visible-modules-hint')).toHaveTextContent(NO_VISIBLE_MODULES_HINT);
+    await fireEvent.changeText(dialog.getByLabelText('Full name'), 'Charlie Renamed');
+    await fireEvent.press(dialog.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByTestId('account-dialog')).toBeNull());
+    expect(update).toHaveBeenCalledWith('sweeper-test-1', { name: 'Charlie Renamed', roles: ['streetSweeper'] });
+  });
+
+  describe('with the modules switched on', () => {
+    withAllModulesOn();
+
+    it('New account is enabled again', async () => {
+      await listedAs(TEST_STAFF.adminSweeper);
+      expect(screen.getByRole('button', { name: 'New account' })).toBeEnabled();
+      expect(screen.queryByTestId('new-account-hint')).toBeNull();
+    });
   });
 });

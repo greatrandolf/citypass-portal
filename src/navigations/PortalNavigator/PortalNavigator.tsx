@@ -11,6 +11,7 @@ import { VendorWorkspaceProvider } from '@/hooks/use-vendor-workspace';
 import { AppBar } from './AppBar';
 import { NavSheet } from './NavSheet';
 import { SidebarNav } from './SidebarNav';
+import { isReportsPath } from './SidebarNav/workflow-group';
 import { styles } from './styles';
 import { TopBar, type TopBarActions } from './TopBar';
 
@@ -30,6 +31,7 @@ export function chromeFor(pathname: string): PageChrome {
   if (pathname.startsWith('/street-sweepers')) {
     return { office: 'Department of Public Services', section: 'Street Sweeper Management', actions: 'sweepers' };
   }
+  if (isReportsPath(pathname)) return { office: DEFAULT_OFFICE, section: 'Inspection Reports', actions: null };
   const page = (section: string | undefined): PageChrome => ({
     office: DEFAULT_OFFICE,
     section,

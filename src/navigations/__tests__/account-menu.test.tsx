@@ -6,6 +6,7 @@ import { authService } from '@/services';
 
 import { appRoutes } from '../../../jest/app-routes';
 import { TEST_STAFF, type FakeAuthService, type FakeStaff } from '../../../jest/fakes';
+import { withAllModulesOn } from '../../../jest/module-switch';
 
 let mockWidth = 1440;
 jest.mock('@packages/responsive', () => {
@@ -111,7 +112,6 @@ describe('menu content (AM5, AM6)', () => {
   it.each([
     ['officer', 'Test Officer', 'officer@example.test', 'Test Desk'],
     ['superAdmin', 'Test Super Admin', 'superadmin@example.test', 'Super Admin'],
-    ['streetSweeper', 'Test Sweeper', 'sweeper@example.test', 'Street Sweepers'],
     ['admin', 'Test Admin', 'admin@example.test', 'Admin'],
   ] as const)('%s: the trigger and header show the role label', async (who, name, email, label) => {
     const { trigger } = await signInAndOpen(TEST_STAFF[who], '/');
@@ -123,6 +123,34 @@ describe('menu content (AM5, AM6)', () => {
     expect(profile.getByText(email)).toBeOnTheScreen();
     expect(profile.getByText(label)).toBeOnTheScreen();
     if (who !== 'officer') expect(screen.queryByText('Market Admin Desk')).toBeNull();
+  });
+});
+
+describe('menu content for hidden modules (AC-22)', () => {
+  it.each([
+    ['streetSweeper', 'Test Sweeper', 'sweeper@example.test'],
+    ['ccto', 'Test Ccto', 'ccto@example.test'],
+  ] as const)('%s: the trigger and header show the name and email with no role line', async (who, name, email) => {
+    const { trigger } = await signInAndOpen(TEST_STAFF[who], '/');
+    expect(trigger).toHaveAccessibleName(`Account menu for ${name}`);
+    expect(within(trigger).getByText(name)).toBeOnTheScreen();
+    expect(within(trigger).queryByText(/Street Sweepers|CCTO Personnel|Market Admin Desk/)).toBeNull();
+    await openMenu(WIDE);
+    const profileNode = screen.getByTestId('account-menu-profile');
+    expect(profileNode).toHaveAccessibleName(`${name}, ${email}`);
+    expect(screen.queryByText(/Street Sweepers|CCTO Personnel/)).toBeNull();
+  });
+
+  describe('with the modules switched on', () => {
+    withAllModulesOn();
+
+    it('streetSweeper: the trigger and header show "Street Sweepers"', async () => {
+      const { trigger } = await signInAndOpen(TEST_STAFF.streetSweeper, '/');
+      expect(within(trigger).getByText('Street Sweepers')).toBeOnTheScreen();
+      await openMenu(WIDE);
+      expect(within(screen.getByTestId('account-menu-profile')).getByText('Street Sweepers')).toBeOnTheScreen();
+      expect(screen.queryByText('Market Admin Desk')).toBeNull();
+    });
   });
 });
 
@@ -297,7 +325,8 @@ describe('Sign out (AM8)', () => {
 describe('no account footer in the sidebar or nav sheet (AM12, AM13, AM14, AM21)', () => {
   it.each(['superAdmin', 'admin', 'adminVendor'] as const)('%s: no Administration section at 1440 px or in the 375 px nav sheet', async (who) => {
     const wide = await signInAndOpen(TEST_STAFF[who], '/');
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'CCTO Personnel, coming soon' })).toBeOnTheScreen());
+    await waitFor(() => expect(screen.queryByText('CityPass Cebu')).toBeOnTheScreen());
+    expect(screen.queryByRole('link', { name: /CCTO Personnel/ })).toBeNull();
     expect(screen.queryByText('Administration')).toBeNull();
     expect(screen.queryByRole('link', { name: 'User Accounts' })).toBeNull();
     await wide.r.unmount();
@@ -306,7 +335,8 @@ describe('no account footer in the sidebar or nav sheet (AM12, AM13, AM14, AM21)
     fakeAuth.__reset();
     await signInAndOpen(TEST_STAFF[who], '/');
     await fireEvent.press(screen.getByRole('button', { name: 'Open navigation menu' }));
-    expect(await screen.findByRole('link', { name: 'CCTO Personnel, coming soon' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Close navigation menu' })).toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: /CCTO Personnel/ })).toBeNull();
     expect(screen.queryByText('Administration')).toBeNull();
     expect(screen.queryByRole('link', { name: 'User Accounts' })).toBeNull();
   });

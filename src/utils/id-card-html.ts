@@ -1,11 +1,12 @@
 /**
- * Standalone print HTML for CR80 portrait ID cards (54 mm x 85.6 mm): one page per vendor, sized
- * to exactly one front+back pair (110 mm x 85.6 mm: two faces plus a 2 mm white gutter), front on
- * the left, back on the right. Same result as printing single faces at "2 pages per sheet", with
- * the print dialog left at 1.
+ * Standalone print HTML for 100 x 150 mm portrait ID cards (id-card-4x6): each face on its own 100 x 150 mm
+ * page, front then back, for every vendor in order. A face is laid out in design mm
+ * (`CARD_WIDTH_MM` x `CARD_HEIGHT_MM`) and printed with `zoom: PRINT_CARD_SCALE`, so it fills the
+ * page exactly. Print on 100 x 150 mm paper, "Actual size" (100%).
  * Same layout as the on-screen `IdCard` / `IdCardBack`; colors come from `IdCardColors` so prints
  * look the same in both app themes.
  */
+import { CCFAVA_LOGO_DATA_URI } from '@/constants/ccfava-logo-data-uri';
 import { CEBU_CITY_SEAL_DATA_URI } from '@/constants/cebu-city-seal-data-uri';
 import {
   BACK_TEXT_SHADOW_MM,
@@ -16,7 +17,14 @@ import {
   IdCardBackLayout as B,
   IdCardFrontLayout as F,
   sealInsetPx,
+  TITLE_SHADOW_LAYERS_MM,
+  CARD_HEIGHT_MM,
+  CARD_WIDTH_MM,
   CSS_PX_PER_MM,
+  PRINT_CARD_HEIGHT_MM,
+  PRINT_CARD_SCALE,
+  PRINT_CARD_WIDTH_MM,
+  ptToMm,
 } from '@/constants/id-card-layout';
 import { Colors, Fonts, IdCardColors as k } from '@/constants/theme';
 import { formatDisplayDate } from '@/utils/dates';
@@ -63,7 +71,9 @@ export function cardQrPlaceholder(card: Pick<IdCardData, 'qrPlaceholder'>): stri
 export const ID_CARD_QR_BORDER = 1;
 
 /** Fixed card text, shared with the on-screen card. */
-export const ID_CARD_TITLE = 'CEBU CITY FEDERATION OF AMBULANT VENDORS ASSOCIATION';
+/** The title's printed lines (Revision 11: fixed breaks, the same on the preview and in print). */
+export const ID_CARD_TITLE_LINES = ['CEBU CITY FEDERATION', 'OF AMBULANT VENDORS', 'ASSOCIATION'] as const;
+export const ID_CARD_TITLE = ID_CARD_TITLE_LINES.join(' ');
 /** Printed on one line (`nowrap`), so OCR reads the issuer as a single line (no "Sr." since Revision 6). */
 export const ID_CARD_ISSUER = 'Nestor Dionson Archival';
 /** The signatory's title, printed under `ID_CARD_ISSUER` (the city's existing ID format). */
@@ -100,7 +110,7 @@ export function cardBusinessType(card: Pick<IdCardData, 'businessType'>): string
 /** Fixed back-of-card text (the city's existing ID back). */
 export const ID_CARD_EMERGENCY_LABEL = 'In case of emergency, please contact:';
 export const ID_CARD_TERMS_TITLE = 'ID Terms of Use';
-export const ID_CARD_BACK_SIGNATORY = 'Unique B. Enoc';
+// The signatory's name is not printed (id-card-4x6: removed at the signatory's request); only the office is.
 export const ID_CARD_BACK_SIGNATORY_OFFICE = 'OCM';
 export const ID_CARD_BACK_SIGNATORY_OFFICE_LONG = '(Office of the City Market)';
 /** Accessible names of the blank write-in lines on the back. */
@@ -114,10 +124,13 @@ const MINOR_WORDS = new Set(['of', 'and', 'the', 'in', 'at', 'for', 'on', 'de', 
 
 /**
  * "PLAZA SUGBO VENDORS ASSOCIATION" → "Plaza Sugbo Vendors Association". Minor words stay lower
- * case (except first); words in `keepUpper` (e.g. the association code) stay upper case.
+ * case (except first); words in `keepUpper` (e.g. the association code) stay upper case. Words and
+ * `keepUpper` entries are compared as bare letters/digits, so `SAVE-A` keeps "SAVE-A" (not "Save-A").
  */
 export function titleCase(text: string, keepUpper: readonly string[] = []): string {
-  const upper = new Set(keepUpper.filter(Boolean).map((w) => w.toUpperCase()));
+  const upper = new Set(
+    keepUpper.map((w) => w.replace(/[^A-Za-z0-9]/g, '').toUpperCase()).filter(Boolean),
+  );
   return text
     .trim()
     .split(/\s+/)
@@ -204,7 +217,9 @@ function isEmbeddableImage(uri: string | null | undefined): uri is string {
 
 const c = Colors.light;
 
+/** Header logos (Revision 13): the Cebu City Seal on the left, the CCFAVA logo on the right. */
 const SEAL_IMG = `<img src="${CEBU_CITY_SEAL_DATA_URI}" alt="" aria-hidden="true"/>`;
+const LOGO_IMG = `<img src="${CCFAVA_LOGO_DATA_URI}" alt="" aria-hidden="true"/>`;
 
 function cardHtml(card: IdCardData): string {
   const displayName = escapeHtml(card.fullName.trim() || 'Vendor Name');
@@ -227,7 +242,8 @@ function cardHtml(card: IdCardData): string {
   <div class="hero">
     <header class="head">
       <span class="seal">${SEAL_IMG}</span>
-      <span class="title">${escapeHtml(ID_CARD_TITLE)}</span>
+      <span class="title">${ID_CARD_TITLE_LINES.map(escapeHtml).join('<br>')}</span>
+      <span class="seal seal-right">${LOGO_IMG}</span>
     </header>
     <div class="photo-frame">${photo}</div>
   </div>
@@ -271,7 +287,6 @@ function cardBackHtml(card: IdCardData): string {
     <ul>${terms}</ul>
   </div>
   <footer class="sign">
-    <span class="sign-name">${escapeHtml(ID_CARD_BACK_SIGNATORY)}</span>
     <span class="sign-office">${escapeHtml(ID_CARD_BACK_SIGNATORY_OFFICE)}</span>
     <em class="sign-office-long">${escapeHtml(ID_CARD_BACK_SIGNATORY_OFFICE_LONG)}</em>
   </footer>
@@ -285,6 +300,8 @@ function imageVar(name: string, uri: string | null | undefined): string {
 
 /** Dark shadow under white and gold front text (the front photo is pale). */
 const FRONT_SHADOW = `text-shadow: ${FRONT_TEXT_SHADOW_MM.x}mm ${FRONT_TEXT_SHADOW_MM.y}mm 0 ${k.textShadow};`;
+/** Wide white no-blur glow under the near-black title (Revision 4). */
+const TITLE_SHADOW = `text-shadow: ${TITLE_SHADOW_LAYERS_MM.map(([x, y, a]) => `${x}mm ${y}mm 0 ${rgba('#FFFFFF', a)}`).join(', ')};`;
 /** Subtle dark shadow under the back's white and gold text (the user's sample). */
 const BACK_SHADOW = `text-shadow: ${BACK_TEXT_SHADOW_MM.x}mm ${BACK_TEXT_SHADOW_MM.y}mm 0 ${k.backTextShadow};`;
 /**
@@ -302,7 +319,10 @@ const pct = (share: number) => `${Math.round(share * 10000) / 100}%`;
 const FRONT_FADE = `linear-gradient(to bottom, ${FRONT_FADE_STOPS.map((stop) => `${rgba(k.fade, stop.opacity)} ${pct(stop.offset)}`).join(', ')})`;
 
 /** The frame size minus a whole-px inset each side (see `sealInsetPx`), so the seal centres in its ring. */
-const SEAL_INNER = `calc(${F.sealSize}mm - ${2 * sealInsetPx(CSS_PX_PER_MM)}px)`;
+// The face is printed with `zoom: PRINT_CARD_SCALE`, so the inset is whole px after the zoom.
+/** Three title lines, vertically centred in the header (no transform: printers rasterize it). */
+const TITLE_TOP_MM = Number(((F.headerHeight - 3 * ptToMm(F.titlePt) * F.titleLineHeight) / 2).toFixed(4));
+const SEAL_INNER = `calc(${F.sealSize}mm - ${((2 * sealInsetPx(CSS_PX_PER_MM * PRINT_CARD_SCALE)) / PRINT_CARD_SCALE).toFixed(4)}px)`;
 const PHOTO_INNER = F.photoSize - 2 * F.photoBorder;
 /** mm, rounded for readable CSS. */
 const mm = (value: number) => `${Math.round(value * 100) / 100}mm`;
@@ -333,21 +353,21 @@ export function buildIdCardsHtml(
 <title>${escapeHtml(title)}</title>
 <style>
   ${rootVars}
-  @page { size: 110mm 85.6mm; margin: 0; }
+  @page { size: ${PRINT_CARD_WIDTH_MM}mm ${PRINT_CARD_HEIGHT_MM}mm; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: ${c.surfaceContainerLowest}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-family: ${Fonts.printSans}; color: ${k.text}; }
-  .card { width: 54mm; height: 85.6mm; position: relative; overflow: hidden; display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: ${k.frontBase}; ${frontImage} color: ${k.text}; padding: ${F.padTop}mm ${F.padX}mm ${F.padBottom}mm; font-synthesis: style; }
+  .card { width: ${mm(CARD_WIDTH_MM)}; height: ${mm(CARD_HEIGHT_MM)}; zoom: ${PRINT_CARD_SCALE.toFixed(6)}; position: relative; overflow: hidden; display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; background-color: ${k.frontBase}; ${frontImage} color: ${k.text}; padding: ${F.padTop}mm ${F.padX}mm ${F.padBottom}mm; font-synthesis: style; }
   .card > * { position: relative; }
   .card > .fade { position: absolute; top: ${pct(F.fadeStart)}; right: 0; bottom: 0; left: 0; background-image: ${FRONT_FADE}; }
-  .pair { display: flex; flex-direction: row; width: 110mm; height: 85.6mm; gap: 2mm; overflow: hidden; background: ${c.surfaceContainerLowest}; page-break-inside: avoid; break-inside: avoid; page-break-after: always; break-after: page; }
-  .pair:last-child { page-break-after: auto; break-after: auto; }
-  .pair > .card { flex-shrink: 0; }
+  .page { width: ${mm(PRINT_CARD_WIDTH_MM)}; height: ${mm(PRINT_CARD_HEIGHT_MM)}; overflow: hidden; background: ${c.surfaceContainerLowest}; page-break-inside: avoid; break-inside: avoid; page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
   .hero { display: flex; flex-direction: column; align-items: center; gap: ${F.heroGap}mm; flex-shrink: 0; }
-  .head { display: flex; align-items: center; gap: ${F.headerGap}mm; align-self: stretch; }
-  .seal { width: ${F.sealSize}mm; height: ${F.sealSize}mm; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: ${F.sealPadding}mm; border-radius: 50%; border: ${F.sealRing}mm solid ${k.ring}; background: ${k.seal}; }
+  .head { position: relative; display: flex; align-items: center; justify-content: space-between; align-self: stretch; height: ${F.headerHeight}mm; }
+  .seal { position: relative; top: ${F.sealDrop}mm; width: ${F.sealSize}mm; height: ${F.sealSize}mm; margin-left: -${F.sealShiftLeft}mm; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: ${F.sealPadding}mm; border-radius: 50%; border: ${F.sealRing}mm solid ${k.ring}; background: ${k.seal}; }
   .seal img { display: block; flex-shrink: 0; width: ${SEAL_INNER}; height: ${SEAL_INNER}; object-fit: contain; }
-  .title { min-width: 0; font-family: ${Fonts.printDisplay}; font-weight: 700; font-size: ${F.titlePt}pt; line-height: ${F.titleLineHeight}; text-align: left; color: ${k.text}; ${FRONT_SHADOW} }
+  .seal-right { margin-left: 0; margin-right: -${F.sealShiftLeft}mm; }
+  .title { position: absolute; left: 0; right: 0; top: ${TITLE_TOP_MM}mm; font-family: ${Fonts.printDisplayExtraBold}; font-weight: 800; font-size: ${F.titlePt}pt; line-height: ${F.titleLineHeight}; text-align: center; color: ${k.title}; ${TITLE_SHADOW} }
   .photo-frame { width: ${F.photoSize}mm; height: ${F.photoSize}mm; flex-shrink: 0; border: ${F.photoBorder}mm solid ${k.accent}; border-radius: ${F.photoRadius}mm; background: ${k.seal}; overflow: hidden; }
   .photo { display: block; width: 100%; height: 100%; object-fit: cover; }
   .initials { display: flex; align-items: center; justify-content: center; background: ${c.surfaceContainer}; color: ${c.primary}; font-family: ${Fonts.printDisplay}; font-weight: 700; font-size: ${mm(PHOTO_INNER * F.initialsScale)}; }
@@ -359,12 +379,12 @@ export function buildIdCardsHtml(
   .business { font-family: ${Fonts.printSansSemiBold}; font-weight: 600; font-size: ${F.businessPt}pt; line-height: ${F.detailLineHeight}; color: ${k.accent}; overflow-wrap: anywhere; ${FRONT_SHADOW} }
   .divider { height: ${F.dividerHeight}mm; margin-top: ${F.dividerTop}mm; background: ${k.divider}; flex-shrink: 0; }
   .foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: ${F.footerGap}mm; padding-top: ${F.footerTop}mm; }
-  .meta { display: flex; flex-direction: column; min-width: 0; }
+  .meta { display: flex; flex-direction: column; min-width: 0; padding-bottom: ${F.qrBottom + F.metaBottom}mm; }
   .issuer { white-space: nowrap; font-family: ${Fonts.printSansBold}; font-weight: 700; font-size: ${F.issuerPt}pt; line-height: ${F.footerLineHeight}; color: ${k.accent}; ${FRONT_SHADOW} }
   .issuer-title { font-family: ${Fonts.printSansSemiBold}; font-weight: 600; font-size: ${F.issuerTitlePt}pt; line-height: ${F.footerLineHeight}; color: ${k.text}; ${FRONT_SHADOW} }
   .valid { margin-top: ${F.validTop}mm; font-family: ${Fonts.printMono}; font-size: ${F.validPt}pt; line-height: ${F.footerLineHeight}; white-space: nowrap; color: ${k.text}; ${FRONT_SHADOW} }
   .valid-date { font-family: ${Fonts.printMonoBold}; font-weight: 700; }
-  .qr { flex-shrink: 0; padding: ${F.qrTilePadding}mm; border-radius: ${F.qrTileRadius}mm; background: ${k.qrTile}; }
+  .qr { flex-shrink: 0; margin-bottom: ${F.qrBottom}mm; padding: ${F.qrTilePadding}mm; border-radius: ${F.qrTileRadius}mm; background: ${k.qrTile}; }
   .qr svg { display: block; }
   .qr-placeholder { width: ${mm(F.qrSize + 2 * F.qrTilePadding)}; height: ${mm(F.qrSize + 2 * F.qrTilePadding)}; display: flex; align-items: center; justify-content: center; text-align: center; font-size: ${F.qrPlaceholderPt}pt; line-height: 1.25; color: ${k.qrPlaceholderText}; }
   .back { align-items: center; text-align: center; padding: ${B.padTop}mm ${B.padX}mm ${B.padBottom}mm; gap: ${B.sectionGap}mm; background-color: ${k.backBase}; ${backImage} color: ${k.text}; font-family: ${Fonts.printCard}; }
@@ -380,10 +400,9 @@ export function buildIdCardsHtml(
   .terms li { font-family: ${Fonts.printCard}; font-weight: 400; font-size: ${B.bulletPt}pt; line-height: ${B.bulletLineHeight}; color: ${k.text}; overflow-wrap: anywhere; }
   .terms li::marker { color: ${k.text}; }
   .sign { margin-top: auto; display: flex; flex-direction: column; align-items: center; }
-  .sign-name { font-family: ${Fonts.printCardSemiBold}; font-weight: 600; font-size: ${B.signNamePt}pt; line-height: ${B.titleLineHeight}; color: ${k.accent}; }
   .sign-office { font-family: ${Fonts.printCardSemiBold}; font-weight: 600; font-size: ${B.signOfficePt}pt; line-height: ${B.bodyLineHeight}; color: ${k.text}; }
   .sign-office-long { font-family: ${Fonts.printCardItalic}; font-style: italic; font-weight: 400; font-size: ${B.signOfficeLongPt}pt; line-height: ${B.bodyLineHeight}; color: ${k.text}; }
 </style></head>
-<body>${cards.map((card) => `<div class="pair">${cardHtml(card)}${cardBackHtml(card)}\n</div>`).join('\n')}
+<body>${cards.map((card) => `<div class="page">${cardHtml(card)}\n</div>\n<div class="page">${cardBackHtml(card)}\n</div>`).join('\n')}
 </body></html>`;
 }

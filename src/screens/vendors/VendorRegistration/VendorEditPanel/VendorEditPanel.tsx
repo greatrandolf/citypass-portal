@@ -5,13 +5,16 @@ import { Button } from '@packages/ui/Button';
 
 import { vendorToFormValues, type VendorFormState } from '@/hooks/use-vendor-form';
 import { useTheme } from '@/hooks/use-theme';
-import { useUpdateVendor, useUpdateVendorPhoto } from '@/hooks/use-vendors';
+import { useUpdateVendor, useUpdateVendorPhoto, useVendorLiveLocation } from '@/hooks/use-vendors';
 import { pickVendorPhoto, VENDOR_ERROR_MESSAGES, VendorError, type Association, type Vendor } from '@/services';
+import { locationSource } from '@/utils/location-source';
 import type { VendorFormField } from '@/utils/validation';
 
 import { cardSideForField, PHOTO_CARD_SIDE, type CardSide } from '../IdCardPreviewPanel';
+import { LocationSourceBadge } from '../LocationSourceBadge';
 import { PhotoPickerRow } from '../PhotoPickerRow';
 import { VendorFormFields } from '../VendorFormFields';
+import { VendorLocationDialog } from '../VendorLocationDialog';
 import { styles } from './styles';
 
 export const SAVED_TOAST_TEXT = 'Successfully Saved';
@@ -47,6 +50,11 @@ export type VendorEditPanelProps = {
    * (focus or change; fields printed on neither side ask nothing) or the front for the photo actions.
    */
   onCardSideRequest?: (side: CardSide) => void;
+  /**
+   * True while another location dialog for this vendor (the preview's "Store photo") is open: that
+   * dialog has its own listener, so the panel's pauses (Addendum B3).
+   */
+  livePaused?: boolean;
 };
 
 /**
@@ -58,6 +66,16 @@ export type VendorEditPanelProps = {
  * so it does not reload), the panel reports a success toast through `onToast` (the screen floats it
  * at the top of the viewport), and the panel stays open. On failure it reports an error toast, shows
  * server field errors inline, and keeps the edits for a retry. The panel renders no toast itself.
+ * The business address and pin are read-only (ci-location-live-view): they are never sent, and the
+ * pin icon or "View store photo" opens the live, view-only location dialog.
+ *
+ * Live until verified (Addendum B1): while the vendor has no on-site verification, the panel listens
+ * to the vendor document (`useVendorLiveLocation`). A CI Location save patches the cached vendor, so
+ * the badge, pin helper and print preview follow, and the saved Business Address is moved into the
+ * form (`syncSavedField`) without touching the officer's other unsaved edits. Once verified, the
+ * listener stops. One listener per vendor: the panel's is paused while a location dialog for this
+ * vendor (its own, or the preview's via `livePaused`; each has its own listener) is open, and resumes
+ * when it closes if the vendor is still unverified.
  */
 export function VendorEditPanel({
   vendor,
@@ -71,6 +89,7 @@ export function VendorEditPanel({
   onToast,
   onSavingChange,
   onCardSideRequest,
+  livePaused = false,
 }: VendorEditPanelProps) {
   const theme = useTheme();
   const update = useUpdateVendor();
@@ -78,6 +97,16 @@ export function VendorEditPanel({
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  // The live location dialog: mounted (and listening) only while open.
+  const [locationOpen, setLocationOpen] = useState(false);
+  const deactivated = vendor.status === 'revoked';
+  const verified = locationSource(vendor) === 'on-site';
+  useVendorLiveLocation(!verified && !deactivated && !locationOpen && !livePaused ? vendor.id : null);
+  // The saved Business Address (cached vendor, patched by either listener) is the locked field's value.
+  const { syncSavedField } = form;
+  useEffect(() => {
+    syncSavedField('businessAddress', vendor.businessAddress);
+  }, [vendor.id, vendor.businessAddress, syncSavedField]);
   // `form` is the screen's shared edit form: a save that settles after this panel closed (or now
   // shows another vendor) must not touch it, the toast or the screen.
   const activeVendorId = useRef<string | null>(null);
@@ -127,7 +156,8 @@ export function VendorEditPanel({
     try {
       let saved = vendor;
       if (input) {
-        const { photoUri: _photoUri, ...details } = input;
+        // The address and pin are locked (ci-location-live-view Q5): the server keeps the stored values.
+        const { photoUri: _photoUri, businessAddress: _address, ...details } = input;
         saved = await update.mutateAsync({ id: vendor.id, input: details });
       }
       if (photoChanged) saved = await updatePhoto.mutateAsync({ id: vendor.id, photoUri: photoAtSave });
@@ -152,7 +182,7 @@ export function VendorEditPanel({
     <View
       testID={`edit-panel-${vendor.id}`}
       accessibilityLabel={`Edit ${vendor.fullName}`}
-      style={[styles.root, { borderTopColor: theme.outlineVariant, backgroundColor: theme.surfaceContainerLow }]}>
+      style={[styles.root, { borderTopColor: theme.outlineVariant, backgroundColor: deactivated ? theme.deactivatedEditor : theme.surfaceContainerLow }]}>
       <PhotoPickerRow
         mode="edit"
         photoUri={form.photoUri}
@@ -175,19 +205,34 @@ export function VendorEditPanel({
         onRetryAssociations={onRetryAssociations}
         testIDPrefix="edit"
         onFieldEdit={onFieldEdit}
+        vendorId={vendor.id}
+        lockedLocation={{ businessLocation: vendor.businessLocation, onView: () => setLocationOpen(true) }}
+        locationBadge={<LocationSourceBadge vendor={vendor} onViewPhoto={() => setLocationOpen(true)} testID="edit-location-source" />}
       />
-      <View style={styles.footer}>
-        <Button label="Cancel" variant="text" onPress={onCancel} disabled={saving} testID="edit-cancel" />
-        <Button
-          label="Save changes"
-          loadingLabel="Saving…"
-          icon="check"
-          loading={saving}
-          disabled={!hasChanges}
-          accessibilityHint={hasChanges ? undefined : SAVE_DISABLED_HINT}
-          onPress={() => void save()}
-          testID="edit-save"
+      {locationOpen ? (
+        <VendorLocationDialog
+          vendorId={vendor.id}
+          vendorName={vendor.fullName}
+          onClose={() => setLocationOpen(false)}
+          testID="edit-location-dialog"
         />
+      ) : null}
+      {/* Cancel and Save changes on the right. Restore is on the row (Amendment E): a deactivated
+          vendor's editor cannot be opened. */}
+      <View style={styles.footer}>
+        <View style={styles.footerEnd}>
+          <Button label="Cancel" variant="text" onPress={onCancel} disabled={saving} testID="edit-cancel" />
+          <Button
+            label="Save changes"
+            loadingLabel="Saving…"
+            icon="check"
+            loading={saving}
+            disabled={!hasChanges}
+            accessibilityHint={hasChanges ? undefined : SAVE_DISABLED_HINT}
+            onPress={() => void save()}
+            testID="edit-save"
+          />
+        </View>
       </View>
     </View>
   );

@@ -17,6 +17,11 @@ import { loadPolygonEditor, type LeafletPolygonEditorModule } from '../PolygonEd
 import type { PolygonEditorProps } from '../PolygonEditor/types';
 import { DistrictsRoutesScreen } from '../DistrictsRoutesScreen';
 
+// The Street Sweepers module is hidden by default (`@/constants/modules`); this suite tests it switched on.
+jest.mock('@/constants/modules', () => ({
+  MODULE_ENABLED: { officer: true, inspector: true, streetSweeper: true, ccto: true },
+}));
+
 jest.mock('../PolygonEditor/load-polygon-editor', () => ({ loadPolygonEditor: jest.fn() }));
 jest.mock('expo-router/head', () => ({ __esModule: true, default: () => null }));
 jest.mock('@packages/responsive', () => {

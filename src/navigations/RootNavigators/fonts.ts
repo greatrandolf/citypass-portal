@@ -12,6 +12,7 @@ import { RedHatMono_600SemiBold } from '@expo-google-fonts/red-hat-mono/600SemiB
 import { RedHatMono_700Bold } from '@expo-google-fonts/red-hat-mono/700Bold';
 import { WixMadeforDisplay_600SemiBold } from '@expo-google-fonts/wix-madefor-display/600SemiBold';
 import { WixMadeforDisplay_700Bold } from '@expo-google-fonts/wix-madefor-display/700Bold';
+import { WixMadeforDisplay_800ExtraBold } from '@expo-google-fonts/wix-madefor-display/800ExtraBold';
 
 import { FontFamilies } from '@/constants/theme';
 
@@ -19,6 +20,7 @@ import { FontFamilies } from '@/constants/theme';
 export const APP_FONTS = {
   [FontFamilies.displaySemiBold]: WixMadeforDisplay_600SemiBold,
   [FontFamilies.displayBold]: WixMadeforDisplay_700Bold,
+  [FontFamilies.displayExtraBold]: WixMadeforDisplay_800ExtraBold,
   [FontFamilies.bodyRegular]: RadioCanadaBig_400Regular,
   [FontFamilies.bodyMedium]: RadioCanadaBig_500Medium,
   [FontFamilies.bodySemiBold]: RadioCanadaBig_600SemiBold,

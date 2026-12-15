@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { Icon, type IconName } from '../Icon';
 import { styles } from './styles';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'tonal' | 'text';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'tonal' | 'text' | 'danger';
 
 export type ButtonProps = {
   label: string;
@@ -22,6 +22,11 @@ export type ButtonProps = {
   accessibilityHint?: string;
   /** `link` for navigation actions. */
   role?: 'button' | 'link';
+  /**
+   * Web only: `webHref(...)` or `webExternalHref(...)` (`@/utils/web-link`), so a `link` renders as a
+   * real `<a href>` that the keyboard can activate. Empty on native.
+   */
+  linkProps?: object;
   fullWidth?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -67,6 +72,9 @@ export function variantColors(variant: ButtonVariant, t: ColorPalette): VariantC
         icon: t.onSurfaceVariant,
         border: 'transparent',
       };
+    case 'danger':
+      // Destructive confirms ("Deactivate"). Pressed darkens like primary; on-error keeps >= 4.5:1 both ways.
+      return { bg: t.error, bgPressed: t.onErrorContainer, fg: t.onError, icon: t.onError, border: t.error };
   }
 }
 
@@ -82,6 +90,7 @@ export function Button({
   accessibilityLabel,
   accessibilityHint,
   role = 'button',
+  linkProps,
   fullWidth,
   testID,
   style,
@@ -94,6 +103,7 @@ export function Button({
   return (
     <Pressable
       testID={testID}
+      {...linkProps}
       accessibilityRole={role}
       accessibilityLabel={loading ? (loadingLabel ?? label) : (accessibilityLabel ?? label)}
       accessibilityHint={accessibilityHint}

@@ -6,6 +6,7 @@ import { ACCOUNT_ROLES } from '@/services/auth';
 
 import { appRoutes } from '../../../../../jest/app-routes';
 import { TEST_STAFF, type FakeAccountsService, type FakeAuthService, type FakeStaff } from '../../../../../jest/fakes';
+import { withAllModulesOn } from '../../../../../jest/module-switch';
 import {
   ADMIN_SUPER_ONLY_HINT,
   OUT_OF_ACCESS_HINT,
@@ -33,7 +34,7 @@ afterEach(() => jest.restoreAllMocks());
 
 const dialog = () => within(screen.getByTestId('account-dialog'));
 const box = (name: string) => dialog().getByRole('checkbox', { name });
-const OTHER_BOXES = ['Admin', 'Vendor Management', 'Inspector', 'Officer', 'Street Sweepers', 'CCTO Personnel'];
+const OTHER_BOXES = ['Admin', 'Vendor Management', 'Inspector', 'Credit Investigation Location', 'Officer', 'Street Sweepers', 'CCTO Personnel'];
 
 async function openCreateAs(staff: FakeStaff) {
   fakeAuth.__signInAs(staff);
@@ -44,7 +45,46 @@ async function openCreateAs(staff: FakeStaff) {
   expect(await screen.findByTestId('account-dialog')).toBeOnTheScreen();
 }
 
-describe('Super Admin viewer (UA47)', () => {
+describe('hidden modules (switch off: the default, AC-18)', () => {
+  const VISIBLE_IDS = ['role-super-admin', 'role-admin', 'role-vendor-management', 'role-inspector', 'role-ci-location', 'role-officer'];
+
+  it('a Super Admin sees Administration and Vendor Management only', async () => {
+    await openCreateAs(TEST_STAFF.superAdmin);
+    const ids = dialog()
+      .getAllByRole('checkbox')
+      .map((c) => c.props.testID as string);
+    expect(ids).toEqual(VISIBLE_IDS);
+    expect(dialog().queryByText(/Street Sweepers|CCTO Personnel/)).toBeNull();
+    expect(dialog().queryByTestId('role-no-visible-modules-hint')).toBeNull();
+  });
+
+  it('ticking Super Admin locks the visible boxes; unticking restores the earlier selection', async () => {
+    await openCreateAs(TEST_STAFF.superAdmin);
+    await fireEvent.press(box('Inspector'));
+    await fireEvent.press(box('Super Admin'));
+    for (const name of ['Admin', 'Vendor Management', 'Inspector', 'Credit Investigation Location', 'Officer']) {
+      expect(box(name)).toBeChecked();
+      expect(box(name)).toBeDisabled();
+    }
+    await fireEvent.press(box('Super Admin'));
+    expect(box('Inspector')).toBeChecked();
+    for (const name of ['Admin', 'Officer']) expect(box(name)).not.toBeChecked();
+  });
+
+  it('a Vendor Management Admin sees no Street Sweepers or CCTO box and no hint', async () => {
+    await openCreateAs(TEST_STAFF.adminVendor);
+    const ids = dialog()
+      .getAllByRole('checkbox')
+      .map((c) => c.props.testID as string);
+    expect(ids).toEqual(['role-admin', 'role-vendor-management', 'role-inspector', 'role-ci-location', 'role-officer']);
+    expect(dialog().queryByTestId('role-no-visible-modules-hint')).toBeNull();
+    expect(box('Inspector')).toBeEnabled();
+  });
+});
+
+describe('Super Admin viewer (UA47, modules on)', () => {
+  withAllModulesOn();
+
   it('shows Administration with Super Admin and Admin above Vendor Management', async () => {
     await openCreateAs(TEST_STAFF.superAdmin);
     expect(dialog().getByText('Administration')).toBeOnTheScreen();
@@ -72,7 +112,7 @@ describe('Super Admin viewer (UA47)', () => {
     expect(dialog().queryByText(SUPER_ADMIN_CAPTION)).toBeNull();
   });
 
-  it('saving with Super Admin ticked sends all six roles', async () => {
+  it('saving with Super Admin ticked sends every role', async () => {
     const create = jest.spyOn(accountsService, 'create');
     await openCreateAs(TEST_STAFF.superAdmin);
     await fireEvent.changeText(dialog().getByLabelText('Full name'), 'QA Super Two');
@@ -94,7 +134,9 @@ describe('Super Admin viewer (UA47)', () => {
   });
 });
 
-describe('scoped Admin viewers (UA48)', () => {
+describe('scoped Admin viewers (UA48, modules on)', () => {
+  withAllModulesOn();
+
   it('adminVendor: no Super Admin, Admin disabled, sweeper/CCTO out of access, parent ticks both children', async () => {
     await openCreateAs(TEST_STAFF.adminVendor);
     expect(dialog().queryByRole('checkbox', { name: 'Super Admin' })).toBeNull();
@@ -115,7 +157,7 @@ describe('scoped Admin viewers (UA48)', () => {
 
   it('adminSweeper: vendor boxes and CCTO disabled, the parent does nothing, Street Sweepers toggles', async () => {
     await openCreateAs(TEST_STAFF.adminSweeper);
-    for (const name of ['Vendor Management', 'Inspector', 'Officer', 'CCTO Personnel']) expect(box(name)).toBeDisabled();
+    for (const name of ['Vendor Management', 'Inspector', 'Credit Investigation Location', 'Officer', 'CCTO Personnel']) expect(box(name)).toBeDisabled();
     await fireEvent.press(box('Vendor Management'));
     expect(box('Inspector')).not.toBeChecked();
     expect(box('Officer')).not.toBeChecked();
@@ -151,5 +193,48 @@ describe('validation and own row (UA49)', () => {
     await fireEvent.press(dialog().getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(screen.queryByTestId('account-dialog')).toBeNull());
     expect(update).toHaveBeenCalledWith('superadmin-test-1', { name: 'Test Super Admin Renamed', roles: [...ACCOUNT_ROLES] });
+  });
+});
+
+describe('Credit Investigation Location (ci-location-role AC16, AC17)', () => {
+  it('AC16: sits under Vendor Management between Inspector and Officer; ticking it saves ciLocation', async () => {
+    const create = jest.spyOn(accountsService, 'create');
+    await openCreateAs(TEST_STAFF.superAdmin);
+    const ids = dialog()
+      .getAllByRole('checkbox')
+      .map((c) => c.props.testID as string);
+    const vm = ids.indexOf('role-vendor-management');
+    expect(ids.slice(vm, vm + 4)).toEqual(['role-vendor-management', 'role-inspector', 'role-ci-location', 'role-officer']);
+    expect(box('Credit Investigation Location')).toBeEnabled();
+    await fireEvent.changeText(dialog().getByLabelText('Full name'), 'QA Ci');
+    await fireEvent.changeText(dialog().getByLabelText('Email'), 'qa.ci@example.test');
+    await fireEvent.press(box('Credit Investigation Location'));
+    expect(box('Vendor Management')).toBePartiallyChecked();
+    await fireEvent.press(dialog().getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByTestId('activation-panel')).toBeOnTheScreen();
+    expect(create).toHaveBeenCalledWith({ name: 'QA Ci', email: 'qa.ci@example.test', roles: ['ciLocation'] });
+  });
+
+  it('AC16: ticking Super Admin checks and locks it; unticking restores the earlier selection', async () => {
+    await openCreateAs(TEST_STAFF.superAdmin);
+    await fireEvent.press(box('Inspector'));
+    await fireEvent.press(box('Super Admin'));
+    expect(box('Credit Investigation Location')).toBeChecked();
+    expect(box('Credit Investigation Location')).toBeDisabled();
+    await fireEvent.press(box('Super Admin'));
+    expect(box('Credit Investigation Location')).not.toBeChecked();
+    expect(box('Credit Investigation Location')).toBeEnabled();
+    expect(box('Inspector')).toBeChecked();
+  });
+
+  it('AC17: a scoped Admin without ciLocation sees it disabled with "Not in your access"', async () => {
+    await openCreateAs(TEST_STAFF.adminVendor);
+    expect(box('Credit Investigation Location')).toBeDisabled();
+    expect(dialog().getByTestId('role-ci-location-hint')).toHaveTextContent(OUT_OF_ACCESS_HINT);
+    // The parent ticks only the enabled children.
+    await fireEvent.press(box('Vendor Management'));
+    expect(box('Inspector')).toBeChecked();
+    expect(box('Officer')).toBeChecked();
+    expect(box('Credit Investigation Location')).not.toBeChecked();
   });
 });

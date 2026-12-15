@@ -1,5 +1,5 @@
 /** Pure association-sheet mapping (no SheetJS). Synthetic data only. */
-import { ImportError, MAX_IMPORT_ROWS } from '@/services/import-error';
+import { ImportError, MAX_FILE_IMPORT_ROWS, MAX_IMPORT_ROWS } from '@/services/import-error';
 import {
   IMPORT_WARNINGS,
   normalizeBirthDate,
@@ -7,6 +7,8 @@ import {
   normalizeSex,
   parseAssociationTitle,
   parseAssociationWorkbook,
+  parseOneWordTitle,
+  isAssociationCode,
   SHEET_SKIP_REASONS,
   type SheetTable,
 } from '@/utils/association-sheet';
@@ -24,8 +26,86 @@ describe('parseAssociationTitle', () => {
   it('reads "(CODE) NAME" and rejects anything else', () => {
     expect(parseAssociationTitle('  (tva)   TEST  VENDORS ASSOCIATION ')).toEqual({ code: 'TVA', name: 'TEST VENDORS ASSOCIATION' });
     expect(parseAssociationTitle('TEST VENDORS ASSOCIATION')).toBeNull();
-    expect(parseAssociationTitle('(TVA)')).toBeNull();
+    expect(parseAssociationTitle('(TVA)')).toEqual({ code: 'TVA', name: 'TVA' });
     expect(parseAssociationTitle('')).toBeNull();
+  });
+
+  it('reads dashed codes, keeps inner " - " in the name, and code-only titles (AC1)', () => {
+    expect(parseAssociationTitle('(SAVE-A) SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION')).toEqual({
+      code: 'SAVE-A',
+      name: 'SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION',
+    });
+    expect(
+      parseAssociationTitle('(CCSACTA-VA) CITY CENTRAL SCHOOL ABELLANA COLLEGE TRADE AND ARTS - VENDORS ASSOCIATION'),
+    ).toEqual({
+      code: 'CCSACTA-VA',
+      name: 'CITY CENTRAL SCHOOL ABELLANA COLLEGE TRADE AND ARTS - VENDORS ASSOCIATION',
+    });
+    expect(parseAssociationTitle('(FFVA)')).toEqual({ code: 'FFVA', name: 'FFVA' });
+    expect(parseAssociationTitle(' (ffva)  ')).toEqual({ code: 'FFVA', name: 'FFVA' });
+  });
+
+  it('strips one leading separator after the code', () => {
+    expect(parseAssociationTitle('(TVA) - TEST VENDORS')).toEqual({ code: 'TVA', name: 'TEST VENDORS' });
+    expect(parseAssociationTitle('(TVA) – TEST VENDORS')).toEqual({ code: 'TVA', name: 'TEST VENDORS' });
+    expect(parseAssociationTitle('(TVA): TEST VENDORS')).toEqual({ code: 'TVA', name: 'TEST VENDORS' });
+    expect(parseAssociationTitle('(TVA) -')).toEqual({ code: 'TVA', name: 'TVA' });
+  });
+
+  it('rejects bad codes (AC2)', () => {
+    for (const title of ['(-AB) X', '(AB-) X', '(A--B) X', '(SAVE A) X', `(${'A'.repeat(21)}) X`, '(AB_C) X', '() X']) {
+      expect(parseAssociationTitle(title)).toBeNull();
+    }
+    expect(parseAssociationTitle(`(${'A'.repeat(20)}) X`)).toEqual({ code: 'A'.repeat(20), name: 'X' });
+  });
+});
+
+/** Same vectors as the backend's validation.test.ts (code rule must not drift). */
+describe('isAssociationCode', () => {
+  it.each(['SAVE-A', 'CCSACTA-VA', 'FFVA', 'NAMASAJO', 'A', 'A1', 'A-B-C', '12345678901234567890'])('accepts %s', (code) => {
+    expect(isAssociationCode(code)).toBe(true);
+  });
+  it.each(['-AB', 'AB-', 'A--B', 'SAVE A', '123456789012345678901', '', '-', 'AB_C', 'save-a'])('rejects %j', (code) => {
+    expect(isAssociationCode(code)).toBe(false);
+  });
+});
+
+describe('parseOneWordTitle', () => {
+  it('reads a one-word code (AC1)', () => {
+    expect(parseOneWordTitle('NAMASAJO')).toEqual({ code: 'NAMASAJO', name: 'NAMASAJO' });
+    expect(parseOneWordTitle('  namasajo ')).toEqual({ code: 'NAMASAJO', name: 'NAMASAJO' });
+    expect(parseOneWordTitle('SAVE-A')).toEqual({ code: 'SAVE-A', name: 'SAVE-A' });
+    for (const code of ['CCSACTA-VA', 'NAMASAJO', 'PLAZAVA', 'KSMCVA', 'MAYAVA', 'DEC-VA', 'JAN-A']) {
+      expect(parseOneWordTitle(code)).toEqual({ code, name: code });
+    }
+  });
+
+  it('rejects dates typed as text and bare month names (AC2)', () => {
+    for (const cell of [
+      '15-JAN-2024',
+      'JAN-2024',
+      'DEC-11-2026',
+      'dec-11-2026',
+      '2024-01-15',
+      '01-15-2024',
+      '15-01-24',
+      'JANUARY-15-2024',
+      '15-SEPT-2024',
+      'SEPTEMBER-2024',
+      '2024-MAR',
+      'JAN',
+      'MAY',
+      'DECEMBER',
+      'Sept',
+    ]) {
+      expect(parseOneWordTitle(cell)).toBeNull();
+    }
+  });
+
+  it('rejects numbers, placeholders, dates, multi-word text and bad codes (AC2)', () => {
+    for (const cell of ['2024', 2024, 'N/A', 'NA', 'NONE', '1/2/2024', '2024-01-02', new Date(2024, 0, 2), 'LIST OF MEMBERS', '-AB', 'A--B', 'A'.repeat(21), '', null]) {
+      expect(parseOneWordTitle(cell)).toBeNull();
+    }
   });
 });
 
@@ -111,7 +191,8 @@ describe('parseAssociationWorkbook', () => {
   it('reports sheets without a title or a NAME header, and still imports the good sheets', () => {
     const parsed = parseAssociationWorkbook(
       [
-        sheet('NoTitle', [['Some heading'], HEADER, [1, 'Testa Vendor']]),
+        sheet('NoTitle', [HEADER, [1, 'Testa Vendor']]),
+        sheet('NoCode', [['Some heading'], HEADER, [1, 'Testa Vendor']]),
         sheet('NoHeader', [TITLE, ['VENDOR', 'AGE'], ['Testa Vendor', 40]]),
         sheet('Empty', [[], ['']]),
         sheet('Good', [TITLE, [], HEADER, [1, 'Testa Vendor', 40, 'F', '1/2/1980', 'Food', 'Test St', '0917-000-0001', 'X']]),
@@ -120,9 +201,85 @@ describe('parseAssociationWorkbook', () => {
     );
     expect(parsed.skippedSheets).toEqual([
       { sheet: 'NoTitle', reason: SHEET_SKIP_REASONS.noTitle },
+      { sheet: 'NoCode', reason: SHEET_SKIP_REASONS.noCode },
       { sheet: 'NoHeader', reason: SHEET_SKIP_REASONS.noHeader },
     ]);
     expect(parsed.rows.map((r) => [r.sheet, r.row, r.fullName, r.birthDate])).toEqual([['Good', 4, 'Testa Vendor', '1980-01-02']]);
+  });
+
+  it('imports the four title forms with no skipped sheets (AC1, AC4)', () => {
+    const vendorRow = [1, 'Testa Vendor', 40, 'F', '1/2/1980', 'Food', 'Test St', '0917-000-0001', 'X'];
+    const parsed = parseAssociationWorkbook(
+      [
+        sheet('SAVE-A', [['(SAVE-A) SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION'], HEADER, vendorRow]),
+        sheet('CCSACTA', [
+          ['(CCSACTA-VA) CITY CENTRAL SCHOOL ABELLANA COLLEGE TRADE AND ARTS - VENDORS ASSOCIATION'],
+          [],
+          HEADER,
+          vendorRow,
+        ]),
+        sheet('NAMASAJO', [['', 'NAMASAJO'], ['LIST OF MEMBERS'], HEADER, vendorRow]),
+        sheet('FFVA', [['(FFVA)'], HEADER, vendorRow]),
+      ],
+      today,
+    );
+    expect(parsed.skippedSheets).toEqual([]);
+    expect(parsed.associations).toEqual([
+      { code: 'SAVE-A', name: 'SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION' },
+      { code: 'CCSACTA-VA', name: 'CITY CENTRAL SCHOOL ABELLANA COLLEGE TRADE AND ARTS - VENDORS ASSOCIATION' },
+      { code: 'NAMASAJO', name: 'NAMASAJO' },
+      { code: 'FFVA', name: 'FFVA' },
+    ]);
+    expect(parsed.rows.map((r) => r.associationCode)).toEqual(['SAVE-A', 'CCSACTA-VA', 'NAMASAJO', 'FFVA']);
+  });
+
+  it('a (CODE) title below a one-word cell wins (AC3)', () => {
+    const parsed = parseAssociationWorkbook(
+      [sheet('S', [['MEMBERS'], ['(TVA) TEST VENDORS ASSOCIATION'], HEADER, [1, 'Testa Vendor']])],
+      today,
+    );
+    expect(parsed.associations).toEqual([{ code: 'TVA', name: 'TEST VENDORS ASSOCIATION' }]);
+  });
+
+  it('pass 2 uses only the first non-blank cell and skips non-code cells (AC2)', () => {
+    const parsed = parseAssociationWorkbook(
+      [
+        sheet('Year', [['2024'], HEADER, [1, 'Testa Vendor']]),
+        sheet('Na', [['N/A'], HEADER, [1, 'Testa Vendor']]),
+        sheet('Date', [[new Date(2024, 0, 2)], HEADER, [1, 'Testa Vendor']]),
+        sheet('List', [['LIST OF MEMBERS'], ['NAMASAJO'], HEADER, [1, 'Testa Vendor']]),
+        sheet('Spaced', [['(SAVE A) SIDEWALK VENDORS'], HEADER, [1, 'Testa Vendor']]),
+        sheet('Good', [['NAMASAJO'], HEADER, [1, 'Testa Vendor']]),
+      ],
+      today,
+    );
+    expect(parsed.skippedSheets).toEqual([
+      { sheet: 'Year', reason: SHEET_SKIP_REASONS.noTitle },
+      { sheet: 'Na', reason: SHEET_SKIP_REASONS.noTitle },
+      { sheet: 'Date', reason: SHEET_SKIP_REASONS.noTitle },
+      { sheet: 'List', reason: SHEET_SKIP_REASONS.noCode },
+      { sheet: 'Spaced', reason: SHEET_SKIP_REASONS.noCode },
+    ]);
+    expect(parsed.associations).toEqual([{ code: 'NAMASAJO', name: 'NAMASAJO' }]);
+  });
+
+  it('a real name from another sheet replaces a code-only placeholder for the same code', () => {
+    const parsed = parseAssociationWorkbook(
+      [
+        sheet('A', [['(FFVA)'], HEADER, [1, 'Testa Vendor']]),
+        sheet('B', [['(FFVA) FRUIT FRESH VENDORS ASSOC'], HEADER, [1, 'Testb Vendor']]),
+        sheet('C', [['(FFVA)'], HEADER, [1, 'Testc Vendor']]),
+      ],
+      today,
+    );
+    expect(parsed.associations).toEqual([{ code: 'FFVA', name: 'FRUIT FRESH VENDORS ASSOC' }]);
+  });
+
+  it('skip texts', () => {
+    expect(SHEET_SKIP_REASONS.noTitle).toBe(
+      'No association title above the header row. Use "(CODE) NAME", "(CODE)" or a one-word code such as "NAMASAJO"',
+    );
+    expect(SHEET_SKIP_REASONS.noCode).toBe('Title has no association code. Write it as "(CODE) NAME"');
   });
 
   it('throws missing-headers when no sheet is an association list, empty for a blank file', () => {
@@ -135,18 +292,25 @@ describe('parseAssociationWorkbook', () => {
     expect(() => parseAssociationWorkbook([sheet('A', [])], today)).toThrow(expect.objectContaining({ code: 'empty' }));
   });
 
-  it(`limits the whole file to ${MAX_IMPORT_ROWS} vendor rows`, () => {
+  it(`accepts more than ${MAX_IMPORT_ROWS} rows (batched later) and limits the file to ${MAX_FILE_IMPORT_ROWS}`, () => {
+    expect(MAX_IMPORT_ROWS).toBe(500);
+    expect(MAX_FILE_IMPORT_ROWS).toBe(10_000);
     const rows = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => [i + 1, `${prefix} Vendor ${i}`]);
+    // A 700-row sheet is no longer an error.
+    const big = parseAssociationWorkbook([sheet('A', [TITLE, HEADER, ...rows(700, 'Alpha')])], today);
+    expect(big.rows).toHaveLength(700);
     const ok = parseAssociationWorkbook(
-      [sheet('A', [TITLE, HEADER, ...rows(250, 'Alpha')]), sheet('B', [['(SVA) SAMPLE'], HEADER, ...rows(250, 'Bravo')])],
+      [sheet('A', [TITLE, HEADER, ...rows(5000, 'Alpha')]), sheet('B', [['(SVA) SAMPLE'], HEADER, ...rows(5000, 'Bravo')])],
       today,
     );
-    expect(ok.rows).toHaveLength(500);
-    expect(() =>
+    expect(ok.rows).toHaveLength(10_000);
+    const over = () =>
       parseAssociationWorkbook(
-        [sheet('A', [TITLE, HEADER, ...rows(250, 'Alpha')]), sheet('B', [['(SVA) SAMPLE'], HEADER, ...rows(251, 'Bravo')])],
+        [sheet('A', [TITLE, HEADER, ...rows(5000, 'Alpha')]), sheet('B', [['(SVA) SAMPLE'], HEADER, ...rows(5001, 'Bravo')])],
         today,
-      ),
-    ).toThrow(expect.objectContaining({ code: 'too-many-rows' }));
+      );
+    expect(over).toThrow(expect.objectContaining({ code: 'too-many-rows' }));
+    // AC7: the message names the row count and the limit.
+    expect(over).toThrow('This file has 10,001 vendor rows; the limit is 10,000 per file. Split it and try again.');
   });
 });

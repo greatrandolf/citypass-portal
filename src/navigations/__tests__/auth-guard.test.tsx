@@ -110,10 +110,13 @@ describe('auth guards', () => {
     expect(details.getByText('TEST TOWN')).toBeOnTheScreen();
     expect(details.getByText('TEST ROAD 1')).toBeOnTheScreen();
     expect(details.getByText('TEST BARANGAY')).toBeOnTheScreen();
-    jest.useRealTimers();
     expect(screen.getByRole('button', { name: 'Print ID Card' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('link', { name: 'Back to Registration' }));
     await waitFor(() => expect(r.getPathname()).toBe('/vendors'));
+    // Unmount before the real timers come back: the queries' 5-minute garbage-collection timers are
+    // then fake and dropped, instead of keeping the Jest worker alive after the file finishes.
+    await screen.unmount();
+    jest.useRealTimers();
   });
 
   it('unknown vendor ID shows "Vendor not found" (AC37)', async () => {

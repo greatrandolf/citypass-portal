@@ -19,18 +19,22 @@ import { IdCard } from '@/components/IdCard';
 import { IdCardBack } from '@/components/IdCardBack';
 import { Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { EXPIRY_STATUS_LABEL, type ExpiryStatus } from '@/utils/expiry';
 import type { IdCardData } from '@/utils/id-card-html';
+import { CARD_STATUS_LABEL, type CardStatus } from '@/utils/vendor-display-status';
 
 import { styles } from './styles';
 
-const STATUS_VARIANT: Record<ExpiryStatus, BadgeVariant> = {
+const STATUS_VARIANT: Record<CardStatus, BadgeVariant> = {
   active: 'success',
+  'pending-ci': 'warning',
   'expiring-soon': 'warning',
   expired: 'error',
 };
 
 export type CardSide = 'front' | 'back';
+
+/** The preview's button that opens the live location dialog (ci-location-live-view D7). */
+export const STORE_PHOTO_ACTION_LABEL = 'Store photo';
 
 /** Flip timing: a ~0.45 s ease-in-out half turn around the vertical axis. */
 export const FLIP_DURATION_MS = 450;
@@ -45,7 +49,10 @@ const FLIP_PERSPECTIVE = 1200;
 
 export type IdCardPreviewPanelProps = {
   data: IdCardData;
-  status: ExpiryStatus | null;
+  /** The chip: the expiry status, with Active split into Pending CI / Active (ci-pending-status). */
+  status: CardStatus | null;
+  /** True for a deactivated vendor (`status: 'revoked'`): a "Deactivated" badge replaces the expiry badge. */
+  revoked?: boolean;
   /** True for an unsaved draft: Full Pass View needs an issued ID. */
   isDraft: boolean;
   /** Print ID Card. Omitted (with `onOpenPass`): no action buttons, e.g. in the Add vendor dialog. */
@@ -53,6 +60,11 @@ export type IdCardPreviewPanelProps = {
   isPrinting?: boolean;
   /** Open Full Pass View. Omitted (with `onPrint`): no action buttons. */
   onOpenPass?: () => void;
+  /**
+   * "Store photo" next to Print ID Card (ci-location-live-view D7): opens the live location dialog
+   * for the previewed vendor. Shown only with `onPrint`; disabled for a draft (no issued ID).
+   */
+  onOpenLocation?: () => void;
   /**
    * Controlled side. When passed, the flip button and card press only call `onSideChange` and the
    * panel shows (and animates to) whatever `side` it is given. When omitted the panel keeps its own
@@ -69,7 +81,7 @@ export type IdCardPreviewPanelProps = {
   testIDPrefix?: string;
 };
 
-type PanelTestIDs = Record<'panel' | 'status' | 'actions' | 'print' | 'openPass' | 'flip' | 'sides' | 'front' | 'back', string>;
+type PanelTestIDs = Record<'panel' | 'status' | 'actions' | 'print' | 'location' | 'openPass' | 'flip' | 'sides' | 'front' | 'back', string>;
 
 /** The page preview's IDs (no prefix): kept exactly as they were before prefixes existed. */
 const DEFAULT_TEST_IDS: PanelTestIDs = {
@@ -77,6 +89,7 @@ const DEFAULT_TEST_IDS: PanelTestIDs = {
   status: 'card-status',
   actions: 'id-card-preview-actions',
   print: 'id-card-print',
+  location: 'id-card-location',
   openPass: 'id-card-open-pass',
   flip: 'id-card-flip',
   sides: 'id-card-sides',
@@ -91,6 +104,7 @@ function panelTestIDs(prefix: string | undefined): PanelTestIDs {
     status: `${prefix}-status`,
     actions: `${prefix}-actions`,
     print: `${prefix}-print`,
+    location: `${prefix}-location`,
     openPass: `${prefix}-open-pass`,
     flip: `${prefix}-flip`,
     sides: `${prefix}-sides`,
@@ -102,10 +116,12 @@ function panelTestIDs(prefix: string | undefined): PanelTestIDs {
 export function IdCardPreviewPanel({
   data,
   status,
+  revoked = false,
   isDraft,
   onPrint,
   isPrinting = false,
   onOpenPass,
+  onOpenLocation,
   side: controlledSide,
   onSideChange,
   testIDPrefix,
@@ -143,10 +159,12 @@ export function IdCardPreviewPanel({
             Printable ID Card Preview
           </Text>
           <Text style={[Typography.labelMd, styles.subtitle, { color: theme.onSurfaceVariant }]}>
-            CR80 PVC Standard • 300 DPI
+            100 × 150 mm • 300 DPI
           </Text>
-          {status ? (
-            <Badge variant={STATUS_VARIANT[status]} label={EXPIRY_STATUS_LABEL[status]} testID={ids.status} />
+          {revoked ? (
+            <Badge variant="error" label="Deactivated" testID={ids.status} />
+          ) : status ? (
+            <Badge variant={STATUS_VARIANT[status]} label={CARD_STATUS_LABEL[status]} testID={ids.status} />
           ) : (
             <Badge variant="neutral" label="No expiry" testID={ids.status} />
           )}
@@ -162,6 +180,17 @@ export function IdCardPreviewPanel({
                 loadingLabel="Preparing print…"
                 onPress={onPrint}
                 testID={ids.print}
+              />
+            ) : null}
+            {onPrint && onOpenLocation ? (
+              <IconButton
+                icon="storefront"
+                label={STORE_PHOTO_ACTION_LABEL}
+                variant="outline"
+                disabled={isDraft}
+                accessibilityHint={isDraft ? 'Issue the ID first' : undefined}
+                onPress={onOpenLocation}
+                testID={ids.location}
               />
             ) : null}
             {onOpenPass ? (

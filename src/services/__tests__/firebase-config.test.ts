@@ -70,12 +70,15 @@ describe('vendorFromDoc', () => {
       emergencyContactAddress: null,
       emergencyContactNumber: null,
       expiryDate: '2027-11-24',
+      businessLocation: null,
       photoPath: null,
       issuedAt: '2026-11-03T01:00:00.000Z',
       source: 'import',
       importName: 'list.xlsx',
       status: 'active',
       qrToken: 'CP1.a.b',
+      // ci-location-verification: no verification on the doc → null.
+      locationVerification: null,
     });
   });
 

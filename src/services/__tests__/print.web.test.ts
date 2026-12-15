@@ -101,9 +101,9 @@ describe('printHtml (web)', () => {
     expect(printSpy).toHaveBeenCalledTimes(1);
     expect(dom.window.document.querySelector('iframe')).toBeNull();
     expect(container()?.querySelectorAll('section.card')).toHaveLength(2);
-    // The front and the back side by side in one pair page.
-    expect(container()?.querySelectorAll(':scope > div.pair')).toHaveLength(1);
-    expect(container()?.querySelectorAll(':scope > div.pair > section.card')).toHaveLength(2);
+    // id-card-4x6: the front and the back each on their own 100 x 150 mm page.
+    expect(container()?.querySelectorAll(':scope > div.page')).toHaveLength(2);
+    expect(container()?.querySelectorAll(':scope > div.page > section.card')).toHaveLength(2);
     expect(dom.window.document.getElementById('root')).not.toBeNull();
 
     // The dialog is still open: well past the old 1 s removal, nothing is torn down or settled.
@@ -123,17 +123,17 @@ describe('printHtml (web)', () => {
     printHtml(html());
     await flush();
     const css = style()?.textContent ?? '';
-    // The pair-size page rule is hoisted out of the media block (at-rule `@page` is top-level only).
-    expect(css).toMatch(/^@page \{ size: 110mm 85\.6mm; margin: 0; \}\n/);
+    // The 100 x 150 mm page rule is hoisted out of the media block (at-rule `@page` is top-level only).
+    expect(css).toMatch(/^@page \{ size: 100mm 150mm; margin: 0; \}\n/);
     expect(css.match(/@page/g)).toHaveLength(1);
     expect(css).toContain(`#${PRINT_ROOT_ID} { display: none; }`);
     // Everything from the card stylesheet sits inside the print media block.
     const media = css.slice(css.indexOf('@media print {'));
     expect(media).toContain(`body > *:not(#${PRINT_ROOT_ID}) { display: none !important; }`);
     expect(media).toContain('* { box-sizing: border-box; margin: 0; padding: 0; }');
-    expect(media).toContain('.card { width: 54mm; height: 85.6mm;');
-    expect(media).toContain('.pair { display: flex; flex-direction: row; width: 110mm; height: 85.6mm; gap: 2mm;');
-    expect(media).toContain('.pair:last-child { page-break-after: auto; break-after: auto; }');
+    expect(media).toContain('.card { width: 57.07mm; height: 85.6mm; zoom: 1.752336;');
+    expect(media).toContain('.page { width: 100mm; height: 150mm;');
+    expect(media).toContain('.page:last-child { page-break-after: auto; break-after: auto; }');
     expect(media).not.toContain('.sheet');
     expect(media).not.toContain('@page');
     expect(css.slice(0, css.indexOf('@media print {'))).not.toContain('.card');
@@ -148,7 +148,7 @@ describe('printHtml (web)', () => {
     expect(media).toContain('background-image: var(--card-front);');
     expect(media).not.toContain(`background-image: ${tint}, var(--card-front);`);
     expect(media).toContain(`background-image: ${tint}, var(--card-back);`);
-    expect(media).toContain('rgba(0, 39, 74, 0) 0%, rgba(0, 39, 74, 0.6) 5.36%, rgba(0, 39, 74, 0.7) 100%');
+    expect(media).toContain('rgba(0, 39, 74, 0) 0%, rgba(0, 39, 74, 0.6) 7.75%, rgba(0, 39, 74, 0.7) 100%');
   });
 
   it('uses the card title while printing and restores the page title afterwards', async () => {

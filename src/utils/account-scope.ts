@@ -5,7 +5,7 @@
  */
 import { ACCOUNT_ROLES, type AccountRole, type ModuleRole } from '@/services/auth';
 
-import { moduleRolesOf } from './roles';
+import { isRoleVisible, moduleRolesOf } from './roles';
 
 export type AccountScope = { tier: 'super' } | { tier: 'admin'; modules: ModuleRole[] };
 
@@ -39,4 +39,12 @@ export function grantableRoles(scope: AccountScope | null): AccountRole[] {
   if (!scope) return [];
   if (scope.tier === 'super') return [...ACCOUNT_ROLES];
   return [...scope.modules];
+}
+
+/**
+ * The grantable roles the portal shows (hidden modules left out). New account needs at least one:
+ * an Admin whose modules are all hidden has nothing it can tick.
+ */
+export function visibleGrantableRoles(scope: AccountScope | null): AccountRole[] {
+  return grantableRoles(scope).filter(isRoleVisible);
 }

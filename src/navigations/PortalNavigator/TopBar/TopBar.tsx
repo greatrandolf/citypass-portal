@@ -10,6 +10,7 @@ import { useVendorsQuery } from '@/hooks/use-vendors';
 import { toIdCardData, useVendorWorkspace } from '@/hooks/use-vendor-workspace';
 import { ALL_ASSOCIATIONS } from '@/utils/association-filter';
 import { selectedForPrint } from '@/utils/vendor-search';
+import { ALL_STATUSES } from '@/utils/vendor-status-filter';
 
 import { AccountMenu } from '../AccountMenu';
 import { styles } from './styles';
@@ -40,12 +41,12 @@ export function TopBar({
   const theme = useTheme();
   // Below the sidebar breakpoint the account menu lives in the app bar instead.
   const { isFormTwoCol, hasSidebar } = useBreakpoint();
-  const { canImport, importFile, isImporting, selectedIds, queueSearch, queueAssociation, printCards, isPrinting } =
+  const { canImport, importFile, isImporting, importLabel, selectedIds, queueSearch, queueAssociation, queueStatus, printCards, isPrinting } =
     useVendorWorkspace();
   const vendors = useVendorsQuery();
-  // Export only the selected vendors the queue shows (association filter + search), as Print Selected does.
-  const selected = selectedForPrint(vendors.data, selectedIds, queueSearch, queueAssociation);
-  const associationActive = queueAssociation !== ALL_ASSOCIATIONS;
+  // Export only the selected vendors the queue shows (association and status filters + search), as Print Selected does.
+  const selected = selectedForPrint(vendors.data, selectedIds, queueSearch, queueAssociation, queueStatus);
+  const associationActive = queueAssociation !== ALL_ASSOCIATIONS || queueStatus !== ALL_STATUSES;
 
   return (
     <View
@@ -70,7 +71,7 @@ export function TopBar({
               {canImport ? (
                 <Button
                   label="Import Google XLS"
-                  loadingLabel="Importing…"
+                  loadingLabel={importLabel}
                   variant="secondary"
                   icon="upload-file"
                   loading={isImporting}

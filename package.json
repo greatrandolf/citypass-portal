@@ -65,6 +65,11 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "web:staging": "node --env-file=env/staging.env node_modules/expo/bin/cli start --web --clear",
+    "web:prod": "node --env-file=env/prod.env node_modules/expo/bin/cli start --web --clear",
+    "export:web:staging": "rm -rf dist && NODE_ENV=production node --env-file=env/staging.env node_modules/expo/bin/cli export -p web --clear",
+    "export:web:prod": "rm -rf dist && NODE_ENV=production node --env-file=env/prod.env node_modules/expo/bin/cli export -p web --clear",
+    "deploy:staging": "npm run export:web:staging && rm -rf ../citypass-backend/hosting && cp -R dist ../citypass-backend/hosting && cd ../citypass-backend && npx firebase deploy --only hosting --project staging --non-interactive",
     "lint": "expo lint",
     "test": "jest",
     "deploy:prod": "bash ./scripts/deploy-prod.sh"

@@ -1,11 +1,12 @@
 /**
  * Firebase implementation of `VendorService`: reads `vendors` and `associations` from Firestore, writes through the
- * Cloud Functions callables (`issueVendor`, `updateVendor`, `importVendors`, `setVendorPhoto`, `peekNextVendorId`),
+ * Cloud Functions callables (`issueVendor`, `updateVendor`, `setVendorStatus`, `importVendors`, `setVendorPhoto`, `peekNextVendorId`,
+ * `getVendorLocationPhoto`), listens to one vendor's location (`watchLocation`, `onSnapshot`),
  * uploads photos to Storage under `vendor-photos/{vendorId}/`, and resolves `photoPath` to a
  * download URL. Only `services/index.ts` wires it up.
  */
 import type { VendorDto } from '@/services/firebase/dto';
-import { toVendorError } from '@/services/firebase/errors';
+import { functionsCode, toVendorError } from '@/services/firebase/errors';
 import type { VendorBackend } from '@/services/firebase/vendor-backend';
 import {
   VENDOR_ERROR_MESSAGES,
@@ -14,7 +15,9 @@ import {
   type IssuedVendor,
   type NewVendorInput,
   type Vendor,
+  type VendorLocationLive,
   type VendorService,
+  type VendorUpdateInput,
 } from '@/services/vendors';
 import { compareVendorIds } from '@/utils/vendor-id';
 
@@ -37,6 +40,32 @@ export function parsePhotoDataUri(uri: string): PhotoUpload {
   const bytes = Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
   if (bytes > MAX_PHOTO_BYTES) throw new VendorError('photo', 'The photo must be 2 MB or smaller.');
   return { base64, contentType: extension === 'png' ? 'image/png' : 'image/jpeg', extension };
+}
+
+/** The location part of a vendor DTO; the photo path and verifier uid never get here (`vendorFromDoc`). */
+export function locationLiveOf(dto: VendorDto): VendorLocationLive {
+  return {
+    businessAddress: dto.businessAddress,
+    businessLocation: dto.businessLocation ?? null,
+    locationVerification: dto.locationVerification ?? null,
+  };
+}
+
+/** The `issueVendor` payload: never a pin (ci-location-live-view), never the photo (uploaded after). */
+function issuePayload(input: NewVendorInput) {
+  // Runtime strip too: an untyped caller could still pass these keys.
+  const { photoUri: _photoUri, businessLocation: _pin, ...details } = input as NewVendorInput & { businessLocation?: unknown };
+  return details;
+}
+
+/** The `updateVendor` patch: never the locked business address or pin (ci-location-live-view Q5). */
+function updatePatch(input: VendorUpdateInput) {
+  const {
+    businessAddress: _address,
+    businessLocation: _pin,
+    ...patch
+  } = input as VendorUpdateInput & { businessAddress?: unknown; businessLocation?: unknown };
+  return patch;
 }
 
 export type FirebaseVendorOptions = {
@@ -107,8 +136,7 @@ export function createFirebaseVendorService({
 
     create: (input: NewVendorInput) =>
       guarded(async (): Promise<IssuedVendor> => {
-        const { photoUri: _photoUri, ...details } = input;
-        const issued = await backend.call('issueVendor', details);
+        const issued = await backend.call('issueVendor', issuePayload(input));
         if (!input.photoUri) return toVendor(issued);
         try {
           return await toVendor(await attachPhoto(issued.id, input.photoUri));
@@ -128,13 +156,55 @@ export function createFirebaseVendorService({
         return toVendor(dto);
       }),
 
-    update: (id, input) => guarded(async () => toVendor(await backend.call('updateVendor', { vendorId: id, patch: input }))),
+    update: (id, input) =>
+      guarded(async () => toVendor(await backend.call('updateVendor', { vendorId: id, patch: updatePatch(input) }))),
+
+    setStatus: (id, active) => guarded(async () => toVendor(await backend.call('setVendorStatus', { vendorId: id, active }))),
+
+    locationPhoto: (id, variant) =>
+      guarded(async () => (await backend.call('getVendorLocationPhoto', { vendorId: id, variant })).photo),
+
+    watchLocation: (id, onChange, onError) => {
+      let active = true;
+      let unsubscribe: (() => void) | null = null;
+      const stop = () => {
+        if (!active) return;
+        active = false;
+        unsubscribe?.();
+        unsubscribe = null;
+      };
+      try {
+        unsubscribe = backend.watchVendor(
+          id,
+          (dto, fromCache) => {
+            if (active) onChange(dto ? locationLiveOf(dto) : null, { fromCache });
+          },
+          (error) => {
+            if (!active) return;
+            // Firestore ends the listener after an error; Retry subscribes again.
+            stop();
+            onError(toVendorError(error));
+          },
+        );
+      } catch (error) {
+        active = false;
+        onError(toVendorError(error));
+      }
+      if (!active) unsubscribe?.();
+      return stop;
+    },
 
     listAssociations: () => guarded(() => backend.listAssociations()),
 
     importRows: ({ sourceName, associations, rows }) =>
       guarded(async (): Promise<ImportResult> => {
-        const result = await backend.call('importVendors', { sourceName, associations, rows });
+        const result = await backend
+          .call('importVendors', { sourceName, associations, rows })
+          .catch((error: unknown) => {
+            // The server keeps committing after the client gives up, so a retry is safe (duplicates are skipped).
+            if (functionsCode(error) === 'deadline-exceeded') throw new VendorError('import-timeout');
+            throw error;
+          });
         return {
           created: await Promise.all(result.created.map(toVendor)),
           skipped: result.skipped,

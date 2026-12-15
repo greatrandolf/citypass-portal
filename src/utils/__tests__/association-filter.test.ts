@@ -61,6 +61,22 @@ describe('association-filter', () => {
     expect(associationDisplayName({ label: 'TVA', name: 'tva' })).toBeUndefined();
   });
 
+  it('handles dashed codes as one tab (AC7)', () => {
+    const vendors = [v('SAVE-A', 'SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION'), v(' save-a '), v('SAVEA'), v('TVA')];
+    expect(associationKey(v(' save-a '))).toBe('SAVE-A');
+    const tabs = associationTabs(vendors);
+    expect(tabs.map((t) => [t.label, t.count])).toEqual([
+      ['All associations', 4],
+      ['SAVE-A', 2],
+      ['SAVEA', 1],
+      ['TVA', 1],
+    ]);
+    expect(tabs[1].name).toBe('SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION');
+    expect(associationOptionLabel(tabs[1])).toBe('SAVE-A (2)');
+    expect(matchesAssociation(v('save-a'), 'SAVE-A')).toBe(true);
+    expect(matchesAssociation(v('SAVEA'), 'SAVE-A')).toBe(false);
+  });
+
   it('matchesAssociation: ALL matches everyone, a code its vendors, NO_ASSOCIATION the blanks', () => {
     expect(matchesAssociation(v('TVA'), ALL_ASSOCIATIONS)).toBe(true);
     expect(matchesAssociation(v(''), ALL_ASSOCIATIONS)).toBe(true);

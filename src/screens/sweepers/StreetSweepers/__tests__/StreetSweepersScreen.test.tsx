@@ -17,6 +17,11 @@ import { FIXTURE_DISTRICT, testSquare } from '../../../../../jest/fixtures/sweep
 import type { RouteMapProps } from '../RouteMap';
 
 let mockWidth = 1440;
+// The Street Sweepers module is hidden by default (`@/constants/modules`); this suite tests it switched on.
+jest.mock('@/constants/modules', () => ({
+  MODULE_ENABLED: { officer: true, inspector: true, streetSweeper: true, ccto: true },
+}));
+
 jest.mock('@packages/responsive', () => {
   const actual = jest.requireActual('@packages/responsive');
   return { ...actual, useBreakpoint: () => actual.getBreakpoints(mockWidth) };

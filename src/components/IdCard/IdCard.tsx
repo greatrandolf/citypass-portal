@@ -3,11 +3,10 @@ import { useId, useMemo, useState } from 'react';
 import { Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { BrandMark } from '@packages/ui/BrandMark';
 import { InitialsAvatar } from '@packages/ui/InitialsAvatar';
 import { QrCode } from '@packages/ui/QrCode';
 
-import { ID_CARD_FRONT_BACKGROUND } from '@/constants/id-card-assets';
+import { ID_CARD_FRONT_BACKGROUND, ID_CARD_LOGO, ID_CARD_SEAL } from '@/constants/id-card-assets';
 import { cardNameSizePt, cardScale, DEFAULT_CARD_WIDTH_PX, FRONT_FADE_STOPS } from '@/constants/id-card-layout';
 import { Colors, IdCardColors } from '@/constants/theme';
 import { formatDisplayDate } from '@/utils/dates';
@@ -19,7 +18,7 @@ import {
   ID_CARD_ISSUER,
   ID_CARD_ISSUER_TITLE,
   ID_CARD_QR_BORDER,
-  ID_CARD_TITLE,
+  ID_CARD_TITLE_LINES,
   QR_PENDING_SAVE_TEXT,
   QR_PLACEHOLDER_TEXT,
   type IdCardData,
@@ -63,7 +62,7 @@ function LowerFade() {
 }
 
 /**
- * On-screen CR80 vendor ID card front, laid out like the printed card (`buildIdCardsHtml`) and like
+ * On-screen 100 x 150 mm vendor ID card front, laid out like the printed card (`buildIdCardsHtml`) and like
  * the pre-feature card that scans in the Verifier: seal + title, the centred gold-framed photo, then
  * full-width centred ID NO, NAME, association and business type, a divider, and the footer (issuer,
  * "Cebu City Mayor", Valid Until) beside the QR tile. The city's official front photo fills the card
@@ -109,11 +108,26 @@ export function IdCard({ data, style, testID, onLayout: onCardLayout }: IdCardPr
         <View style={[styles.hero, s.hero]}>
           <View style={[styles.header, s.header]} testID="id-card-header">
             <View style={[styles.seal, s.seal]} testID="id-card-seal">
-              <BrandMark size={s.sealInnerPx} />
+              <Image
+                source={ID_CARD_SEAL}
+                contentFit="contain"
+                style={{ width: s.sealInnerPx, height: s.sealInnerPx, flexShrink: 0 }}
+                accessible={false}
+                testID="id-card-city-seal"
+              />
             </View>
             <Text style={[styles.title, s.title]} testID="id-card-title">
-              {ID_CARD_TITLE}
+              {ID_CARD_TITLE_LINES.join('\n')}
             </Text>
+            <View style={[styles.seal, s.sealRight]} testID="id-card-logo-ring">
+              <Image
+                source={ID_CARD_LOGO}
+                contentFit="contain"
+                style={{ width: s.sealInnerPx, height: s.sealInnerPx, flexShrink: 0 }}
+                accessible={false}
+                testID="id-card-logo"
+              />
+            </View>
           </View>
           <View style={[styles.photoFrame, s.photoFrame]} testID="id-card-photo-frame">
             {data.photoUri ? (
@@ -147,7 +161,7 @@ export function IdCard({ data, style, testID, onLayout: onCardLayout }: IdCardPr
         </View>
         <View style={[styles.divider, s.divider]} testID="id-card-divider" />
         <View style={[styles.footer, s.footer]} testID="id-card-footer">
-          <View style={styles.meta} testID="id-card-signatory">
+          <View style={[styles.meta, s.meta]} testID="id-card-signatory">
             {/* One line, so OCR reads the issuer as a single line. */}
             <Text style={[styles.issuer, s.issuer]} numberOfLines={1} testID="id-card-issuer">
               {ID_CARD_ISSUER}

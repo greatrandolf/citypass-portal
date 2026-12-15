@@ -1,5 +1,5 @@
 /**
- * One table of CR80 portrait ID card dimensions, shared by the printed card (`id-card-html.ts`,
+ * One table of 100 x 150 mm portrait ID card dimensions (id-card-4x6, Revision 2), shared by the printed card (`id-card-html.ts`,
  * emitted as `mm` / `pt`) and the on-screen card (`IdCard`, `IdCardBack`, scaled to px), so the
  * preview and the print match at any card width.
  *
@@ -7,10 +7,21 @@
  * On screen: `px = mm * cardScale(widthPx)`, and a pt size is first converted to mm (`ptToMm`).
  */
 
-export const CARD_WIDTH_MM = 54;
+/**
+ * The face in design mm. The layout below was drawn for a CR80 card (54 x 85.6 mm); the face is
+ * widened to the 2:3 shape of a 100 x 150 mm card (id-card-4x6) so every block keeps its height and
+ * position, then printed scaled up to 100 x 150 mm (`PRINT_CARD_SCALE`).
+ */
 export const CARD_HEIGHT_MM = 85.6;
-/** Width / height of a face (CR80 portrait). */
-export const CARD_ASPECT_RATIO = CARD_WIDTH_MM / CARD_HEIGHT_MM;
+/** Width / height of a face: 2:3 portrait (100 x 150 mm). */
+export const CARD_ASPECT_RATIO = 4 / 6;
+export const CARD_WIDTH_MM = CARD_HEIGHT_MM * CARD_ASPECT_RATIO;
+
+/** The printed face (and page): 100 x 150 mm portrait (Revision 2; was 4 x 6 in). */
+export const PRINT_CARD_WIDTH_MM = 100;
+export const PRINT_CARD_HEIGHT_MM = 150;
+/** Print size / design size: the CSS `zoom` that makes a design face exactly 100 x 150 mm. */
+export const PRINT_CARD_SCALE = PRINT_CARD_HEIGHT_MM / CARD_HEIGHT_MM;
 
 /** 1 pt = 1/72 in = 0.3528 mm. */
 export const PT_TO_MM = 0.3528;
@@ -18,7 +29,7 @@ export const PT_TO_MM = 0.3528;
 /** On-screen card width used before the first layout measurement. */
 export const DEFAULT_CARD_WIDTH_PX = 360;
 
-/** On-screen px per card mm for a card `widthPx` wide (54 mm maps to `widthPx`). */
+/** On-screen px per card mm for a card `widthPx` wide (`CARD_WIDTH_MM` maps to `widthPx`). */
 export function cardScale(widthPx: number): number {
   return widthPx / CARD_WIDTH_MM;
 }
@@ -122,6 +133,31 @@ export const FRONT_TEXT_SHADOW_PX = { offset: { width: 0, height: 1 }, radius: 3
 export const BACK_TEXT_SHADOW_MM = { x: 0.1, y: 0.1 } as const;
 /** The soft back shadow on screen, in px. */
 export const BACK_TEXT_SHADOW_PX = { offset: { width: 0, height: 1 }, radius: 2 } as const;
+/**
+ * Soft white glow around the near-black front title, printed to match the on-screen glow
+ * (`TITLE_SHADOW_PX` plus the web layers in `IdCard/styles.ts`). Print has no blur (see
+ * FRONT_TEXT_SHADOW_MM), so the glow is approximated by dense rings of faint no-blur white layers,
+ * even on every side and fading outward, which blend into a smooth halo instead of a hard outline
+ * (Revision 6; Revision 4 read as 3D text, Revision 5 as a jagged outline).
+ * Each entry is [x mm, y mm, white opacity].
+ */
+export const TITLE_SHADOW_LAYERS_MM: readonly (readonly [number, number, number])[] = (() => {
+  const round = (v: number) => Math.round(v * 1000) / 1000 + 0;
+  const layers: [number, number, number][] = [];
+  const RINGS = 6;
+  const STEPS = 16;
+  for (let ring = 1; ring <= RINGS; ring += 1) {
+    const r = ring * 0.06;
+    const opacity = round(0.2 * (1 - (ring - 1) / RINGS));
+    for (let step = 0; step < STEPS; step += 1) {
+      const rad = (step * 2 * Math.PI) / STEPS;
+      layers.push([round(r * Math.cos(rad)), round(r * Math.sin(rad)), opacity]);
+    }
+  }
+  return layers;
+})();
+/** The soft wide white glow under the title on screen, in px. */
+export const TITLE_SHADOW_PX = { offset: { width: 0, height: 1 }, radius: 8 } as const;
 
 /**
  * Front face (mm / pt): the pre-feature layout that scans in the Verifier. Top to bottom: seal +
@@ -130,25 +166,45 @@ export const BACK_TEXT_SHADOW_PX = { offset: { width: 0, height: 1 }, radius: 2 
  */
 export const IdCardFrontLayout = {
   padX: 3,
-  padTop: 3,
-  padBottom: 3,
-  /** Header: the seal (outer size, ring and inner padding) and the title beside it. */
-  sealSize: 8,
+  /** Revision 2: 3 -> 2 mm; Revision 3: 1.5 mm, room for the larger logo and the lower details. */
+  padTop: 1.5,
+  /** Bottom padding: 3 -> 2.5 mm (Revision 5) -> 2 mm (Revision 6) -> 1.5 mm (Revision 8). */
+  padBottom: 1.5,
+  /**
+   * Header (Revision 13, Mayor's request): the Cebu City Seal on the left, the CCFAVA name centred,
+   * the CCFAVA logo on the right. Both logos share this size, ring and padding.
+   * Logo size: 8 -> 9.5 mm (Revision 2) -> 10.5 mm (Revision 3) -> 11.5 mm (Revision 5) -> 15 mm
+   * (Revision 11, one logo) -> 12 mm (Revision 13, two logos) -> 11.5 mm (Revision 14, room for a larger title) -> 10.5 mm (Revision 16).
+   */
+  sealSize: 10.5,
+  /** Revision 13: the header keeps the 15 mm height it had with one logo, so the photo and details stay put. */
+  headerHeight: 15,
   sealRing: 0.4,
-  sealPadding: 0.3,
-  headerGap: 2,
-  titlePt: 6.5,
-  titleLineHeight: 1.2,
-  /** Space between the header and the photo. */
-  heroGap: 2.5,
+  /** Revision 11: the logo sits 2 mm further out (into the side padding); Revision 13: both logos, mirrored. */
+  sealShiftLeft: 2.5,
+  /** Vertical offset of both logos from the header centre (+ lower, - higher). Revision 14: 1 mm lower; Revision 16: 0.25 mm lower; Revision 17: 0.75 mm higher. */
+  sealDrop: -0.75,
+  sealPadding: 0,
+  /**
+   * Revision 11: 6.5 -> 8 pt; Revision 13: 6 pt; Revision 14: 7 pt; Revision 15: 7.25 pt (7.5 pt ran under the logo on screen). The title is
+   * absolutely centred on the card (three fixed lines), and OF AMBULANT VENDORS spans the whole
+   * space between the two logos (zero gap, as requested; ~4.41 mm per pt measured in print).
+   */
+  titlePt: 7.25,
+  /** Revision 11: 1.2 -> 1.05. */
+  titleLineHeight: 1.05,
+  /** Space between the header and the photo (Revision 5: 1.5 -> 2 mm; Revision 7: 1.25 mm, photo back up a little; Revision 12: 0, the photo sits right under the logo). */
+  heroGap: 0,
   /** Gold-framed photo, centred: outer size including the border. */
-  photoSize: 24,
+  /** Revision 11: 24 -> 21 mm; Revision 12: 23 mm, paid for by heroGap and identityTop so the header and details stay put. */
+  photoSize: 23,
   photoBorder: 0.8,
   photoRadius: 2.2,
-  /** Space between the photo and the ID NO line. */
-  identityTop: 2.8,
-  /** Space between the identity lines. */
-  identityGap: 0.5,
+  /** Space between the photo and the ID NO line (Revision 2: 2.8 -> 4 mm, the details sit lower). */
+  /** Revision 11: 4 -> 3.5 mm; Revision 12: 2.75 mm (the photo grew 2 mm). */
+  identityTop: 2.75,
+  /** Space between ID NO, NAME, association and business type (Revision 6: 0.33 mm; Revision 8: 0.7 mm, a little more room). */
+  identityGap: 0.7,
   idPt: 5.5,
   idLetterSpacingPt: 0.4,
   nameLineHeight: 1.15,
@@ -156,18 +212,26 @@ export const IdCardFrontLayout = {
   businessPt: 6,
   detailLineHeight: 1.25,
   /** Divider between the identity block and the footer. */
-  dividerTop: 2,
+  /** The white line under the business type: 1 -> 2 mm (Revision 6) -> 2.75 mm (Revision 7) -> 2.5 mm (Revision 8; the line still sits lower, the identity gaps grew). */
+  dividerTop: 2.5,
   dividerHeight: 0.2,
   /** Footer: issuer, title and Valid Until on the left, the QR tile on the right. */
-  footerTop: 2,
+  /** Revision 8: 1 -> 0.6 mm, room for the larger identity gaps. */
+  footerTop: 0.6,
   footerGap: 2,
   issuerPt: 5,
-  issuerTitlePt: 4.5,
+  /** "Cebu City Mayor" (Revision 2: 4.5 -> 5.5 pt). */
+  issuerTitlePt: 5.5,
   footerLineHeight: 1.2,
   validTop: 1.2,
+  /** Revision 9: the QR tile sits 0.8 mm higher (space under it). */
+  qrBottom: 0.8,
+  /** Gap between the QR tile's bottom edge and the footer text's bottom (Revision 9: 1.5 mm; Revision 10: 0, Valid Until aligned with the QR tile's bottom). */
+  metaBottom: 0,
   validPt: 5,
   qrSize: 16,
-  qrTilePadding: 1,
+  /** White around the QR (plus its 1-module quiet zone): 1 -> 0.6 mm (Revision 9, a tighter tile). */
+  qrTilePadding: 0.6,
   qrTileRadius: 1.5,
   qrPlaceholderPt: 4.5,
   /** Photo-box initials size as a share of the inner photo size (same as `InitialsAvatar`). */
@@ -175,12 +239,12 @@ export const IdCardFrontLayout = {
   /**
    * Dark navy fade (`IdCardColors.fade`) behind the lower part of the front only (Revision 6: no
    * full-card tint, so the seal, title and photo show the official background undarkened). Fully
-   * transparent above `fadeStart` (just above the photo's lower edge, ~44% of the card height), a
-   * short ramp to `fadeRampOpacity` at `fadeRampEnd` (just above the ID NO line, ~47.5%), then on to
+   * transparent above `fadeStart` (near the photo's lower edge, ~44% of the card height), a
+   * short ramp to `fadeRampOpacity` at `fadeRampEnd` (just above the ID NO line, ~48%), then on to
    * `fadeOpacity` at the bottom edge, so the details, footer and QR sit on a dark background.
    */
-  fadeStart: 0.44,
-  fadeRampEnd: 0.47,
+  fadeStart: 0.445,
+  fadeRampEnd: 0.488,
   fadeRampOpacity: 0.6,
   fadeOpacity: 0.7,
 } as const;
@@ -231,7 +295,6 @@ export const IdCardBackLayout = {
   bulletIndent: 3,
   bulletPt: 5.3,
   bulletLineHeight: 1.35,
-  signNamePt: 7.5,
   signOfficePt: 5.5,
   signOfficeLongPt: 5,
   titleLineHeight: 1.2,

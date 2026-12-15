@@ -55,7 +55,7 @@ function vendor(
 
 const [tva, sva] = TEST_ASSOCIATIONS;
 
-/** Four synthetic vendors; Charlie expires within 60 days of 2026-11-25. */
+/** Four synthetic vendors; Charlie expires 10 days after 2026-11-25 (expiring soon: a 32-day ID in its last 10 days). */
 export const TEST_VENDORS: readonly Vendor[] = [
   vendor(1, 'Alpha Testvendor', tva, 'DRY GOODS', '2027-11-24', {
     contactNumber: '09170000001',
@@ -70,7 +70,7 @@ export const TEST_VENDORS: readonly Vendor[] = [
     emergencyContactNumber: '09180000009',
   }),
   vendor(2, 'Bravo Testvendor', tva, 'CANDLES', '2027-11-24'),
-  vendor(3, 'Charlie Testvendor', sva, 'SOUVENIRS', '2026-12-15'),
+  vendor(3, 'Charlie Testvendor', sva, 'SOUVENIRS', '2026-12-05'),
   vendor(4, 'Delta Testvendor', sva, 'PHOTOGRAPHY', '2027-11-24'),
 ];
 

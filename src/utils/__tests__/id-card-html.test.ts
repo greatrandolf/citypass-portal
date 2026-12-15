@@ -1,3 +1,5 @@
+import { CCFAVA_LOGO_DATA_URI } from '@/constants/ccfava-logo-data-uri';
+import { CEBU_CITY_SEAL_DATA_URI } from '@/constants/cebu-city-seal-data-uri';
 import { CARD_TINT_OPACITY, FRONT_FADE_STOPS } from '@/constants/id-card-layout';
 import { FontFamilies, IdCardColors } from '@/constants/theme';
 import {
@@ -7,14 +9,13 @@ import {
   cardTerms,
   escapeHtml,
   formatPhMobile,
-  ID_CARD_BACK_SIGNATORY,
   ID_CARD_BACK_SIGNATORY_OFFICE,
   ID_CARD_BACK_SIGNATORY_OFFICE_LONG,
   ID_CARD_EMERGENCY_LABEL,
   ID_CARD_ISSUER,
   ID_CARD_ISSUER_TITLE,
   ID_CARD_TERMS_TITLE,
-  ID_CARD_TITLE,
+  ID_CARD_TITLE_LINES,
   QR_PENDING_SAVE_TEXT,
   QR_PLACEHOLDER_TEXT,
   titleCase,
@@ -48,11 +49,11 @@ const rule = (html: string, selector: string) =>
   new RegExp(`\\n\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(html)?.[1] ?? '';
 
 describe('buildIdCardsHtml (IC1-IC4)', () => {
-  it('renders one front+back pair page per vendor with CR80 faces and an inline QR', () => {
+  it('renders each face on its own 100 x 150 mm page (id-card-4x6), with an inline QR', () => {
     const html = buildIdCardsHtml([card(), card({ vendorId: 'CEB-VND-2026-0419', fullName: 'Bravo Testvendor' })]);
-    expect(html).toContain('@page { size: 110mm 85.6mm; margin: 0; }');
-    expect(html.match(/<div class="pair">/g)).toHaveLength(2);
-    expect(html).toContain('.card { width: 54mm; height: 85.6mm;');
+    expect(html).toContain('@page { size: 100mm 150mm; margin: 0; }');
+    expect(html.match(/<div class="page">/g)).toHaveLength(4);
+    expect(html).toContain('.card { width: 57.07mm; height: 85.6mm; zoom: 1.752336;');
     expect(html.match(/<section class="card">/g)).toHaveLength(2);
     expect(html).toContain('ALPHA TESTVENDOR');
     expect(html).toContain('BRAVO TESTVENDOR');
@@ -64,7 +65,8 @@ describe('buildIdCardsHtml (IC1-IC4)', () => {
   it('shows the reference text with its casing', () => {
     const html = buildIdCardsHtml([card()]);
     for (const text of [
-      ID_CARD_TITLE,
+      // Revision 11: the title prints on fixed lines.
+      'CEBU CITY FEDERATION<br>OF AMBULANT VENDORS<br>ASSOCIATION',
       'ID NO: <span class="id-value">CEB-VND-2026-0418</span>',
       '<h1 class="name" style="font-size: 10pt">ALPHA TESTVENDOR</h1>',
       '<p class="association">TEST VENDORS ASSOCIATION</p>',
@@ -75,7 +77,7 @@ describe('buildIdCardsHtml (IC1-IC4)', () => {
       expect(html).toContain(text);
     }
     // The title prints once: no duplicate subtitle.
-    expect(html.split(ID_CARD_TITLE)).toHaveLength(2);
+    expect(html.split(ID_CARD_TITLE_LINES.join('<br>'))).toHaveLength(2);
     expect(html).not.toContain('class="subtitle"');
     for (const old of ['>VENDOR<', 'Accredited Vendor', 'CityPass Accreditation']) {
       expect(html).not.toContain(old);
@@ -129,9 +131,9 @@ describe('buildIdCardsHtml (IC1-IC4)', () => {
   it('fades only the lower part of the front, in dark navy, with a short ramp just above the ID NO line (Revision 6)', () => {
     const html = buildIdCardsHtml([card()], 'x', BACKGROUNDS);
     expect(html).toContain('<div class="fade" aria-hidden="true"></div>');
-    // Transparent at 44% of the card, 0.6 at 47% (5.36% of the fade box), 0.7 at the bottom edge.
+    // Transparent at 44.5% of the card, 0.6 at 48.8% (7.75% of the fade box), 0.7 at the bottom edge.
     expect(rule(html, '.card > .fade')).toContain(
-      'position: absolute; top: 44%; right: 0; bottom: 0; left: 0; background-image: linear-gradient(to bottom, rgba(0, 39, 74, 0) 0%, rgba(0, 39, 74, 0.6) 5.36%, rgba(0, 39, 74, 0.7) 100%);',
+      'position: absolute; top: 44.5%; right: 0; bottom: 0; left: 0; background-image: linear-gradient(to bottom, rgba(0, 39, 74, 0) 0%, rgba(0, 39, 74, 0.6) 7.75%, rgba(0, 39, 74, 0.7) 100%);',
     );
     // Same stops as the on-screen SVG gradient.
     expect(FRONT_FADE_STOPS.map((stop) => stop.opacity)).toEqual([0, 0.6, 0.7]);
@@ -158,26 +160,59 @@ describe('buildIdCardsHtml (IC1-IC4)', () => {
   it('gives every white or gold front text the dark text shadow (AC3)', () => {
     const html = buildIdCardsHtml([card()]);
     const shadow = `text-shadow: 0.1mm 0.15mm 0 ${IdCardColors.textShadow};`;
-    for (const selector of ['.title', '.id', '.name', '.association', '.business', '.valid', '.issuer', '.issuer-title']) {
+    for (const selector of ['.id', '.name', '.association', '.business', '.valid', '.issuer', '.issuer-title']) {
       expect(rule(html, selector)).toContain(shadow);
     }
+  });
+
+  it('prints the title near-black and extra bold with a soft, even white no-blur glow (Revisions 3-6), a larger logo, lower details and a larger "Cebu City Mayor" (Revision 2)', () => {
+    const html = buildIdCardsHtml([card()]);
+    expect(IdCardColors.title).toBe('#0B1424');
+    expect(rule(html, '.title')).toContain('font-weight: 800;');
+    expect(rule(html, '.title')).toContain('color: #0B1424;');
+    // Revision 6: dense even rings that fade outward (a smooth halo, no 3D look, no hard outline): 6 rings x 16 layers,
+    // none further than 0.36 mm, each faint, all zero blur.
+    const layers = [...rule(html, '.title').matchAll(/(-?[\d.]+)mm (-?[\d.]+)mm (\d+) rgba\(255, 255, 255, ([\d.]+)\)/g)];
+    expect(layers).toHaveLength(96);
+    for (const [, x, y, blur, alpha] of layers) {
+      expect(Math.hypot(Number(x), Number(y))).toBeLessThanOrEqual(0.361);
+      expect(blur).toBe('0');
+      expect(Number(alpha)).toBeLessThanOrEqual(0.2);
+    }
+    const sum = (axis: 1 | 2) => layers.reduce((acc, m) => acc + Number(m[axis]), 0);
+    expect(Math.abs(sum(1))).toBeLessThan(0.001);
+    expect(Math.abs(sum(2))).toBeLessThan(0.001);
+    // Fades outward: an outer layer is never more opaque than an inner one.
+    const byRadius = layers.map((m) => [Math.hypot(Number(m[1]), Number(m[2])), Number(m[4])]).sort((p, q) => p[0] - q[0]);
+    for (let i = 1; i < byRadius.length; i += 1) expect(byRadius[i][1]).toBeLessThanOrEqual(byRadius[i - 1][1] + 1e-9);
+    expect(rule(html, '.divider')).toContain('margin-top: 2.5mm;');
+    // Revision 10: the footer text's bottom is aligned with the raised QR tile's bottom edge.
+    expect(rule(html, '.meta')).toContain('padding-bottom: 0.8mm;');
+    // Revision 8: more space between ID NO, NAME, association and business type.
+    expect(rule(html, '.identity')).toContain('gap: 0.7mm;');
+    expect(IdCardColors.titleShadow).toBe('rgba(255, 255, 255, 0.95)');
+    expect(rule(html, '.seal')).toContain('top: -0.75mm; width: 10.5mm; height: 10.5mm; margin-left: -2.5mm;');
+    expect(rule(html, '.identity')).toContain('margin-top: 2.75mm;');
+    expect(rule(html, '.issuer-title')).toContain('font-size: 5.5pt;');
   });
 
   it('prints no blurred shadow: Apple\'s PDF engine draws one as a dark box', () => {
     const html = buildIdCardsHtml([card()], 'x', BACKGROUNDS);
     const shadows = [...html.matchAll(/(?:text|box)-shadow: ([^;]+);/g)].map((m) => m[1]);
     expect(shadows.length).toBeGreaterThan(0);
-    // Offset x, offset y, then a zero blur.
-    for (const shadow of shadows) expect(shadow).toMatch(/^[\d.]+(?:mm)? [\d.]+mm 0(?:mm)? /);
+    // Every layer of every shadow: offset x, offset y, then a zero blur.
+    const layers = shadows.flatMap((shadow) => shadow.split(/,\s*(?![^(]*\))/));
+    expect(layers.length).toBeGreaterThan(shadows.length);
+    for (const layer of layers) expect(layer.trim()).toMatch(/^-?[\d.]+(?:mm)? -?[\d.]+mm 0(?:mm)? /);
     expect(html).not.toMatch(/blur\(|drop-shadow\(/);
   });
 
-  it('uses the shared layout table: 24 mm gold photo, 16 mm QR on an 18 mm tile, 8 mm seal, 10 pt name', () => {
+  it('uses the shared layout table: 23 mm gold photo, 16 mm QR on a 17.2 mm tile raised 0.8 mm, 15 mm seal 2 mm further left, 10 pt name', () => {
     const html = buildIdCardsHtml([card()]);
-    expect(rule(html, '.photo-frame')).toContain(`width: 24mm; height: 24mm; flex-shrink: 0; border: 0.8mm solid ${IdCardColors.accent}; border-radius: 2.2mm;`);
-    expect(rule(html, '.qr')).toContain('padding: 1mm; border-radius: 1.5mm;');
-    expect(rule(html, '.qr-placeholder')).toContain('width: 18mm; height: 18mm;');
-    expect(rule(html, '.seal')).toContain('width: 8mm; height: 8mm;');
+    expect(rule(html, '.photo-frame')).toContain(`width: 23mm; height: 23mm; flex-shrink: 0; border: 0.8mm solid ${IdCardColors.accent}; border-radius: 2.2mm;`);
+    expect(rule(html, '.qr')).toContain('margin-bottom: 0.8mm; padding: 0.6mm; border-radius: 1.5mm;');
+    expect(rule(html, '.qr-placeholder')).toContain('width: 17.2mm; height: 17.2mm;');
+    expect(rule(html, '.seal')).toContain('top: -0.75mm; width: 10.5mm; height: 10.5mm; margin-left: -2.5mm;');
     expect(buildIdCardsHtml([card({ fullName: 'Ana Cruz' })])).toContain('<h1 class="name" style="font-size: 10pt">ANA CRUZ</h1>');
     // Long real names keep 10 pt across the full card width; a hyphenated word stays together.
     expect(buildIdCardsHtml([card({ fullName: 'Amora, Consolacion Abadiano' })])).toContain(
@@ -310,7 +345,8 @@ describe('print fonts (Bug 2)', () => {
   it("asks first for the app's loaded faces, one family per weight, like the screen (web print renders in the app document)", () => {
     const html = buildIdCardsHtml([card()]);
     expect(firstFamily(html, 'body')).toBe(FontFamilies.bodyRegular);
-    for (const selector of ['.title', '.name']) expect(firstFamily(html, selector)).toBe(FontFamilies.displayBold);
+    expect(firstFamily(html, '.title')).toBe(FontFamilies.displayExtraBold);
+    expect(firstFamily(html, '.name')).toBe(FontFamilies.displayBold);
     expect(firstFamily(html, '.issuer')).toBe(FontFamilies.bodyBold);
     for (const selector of ['.association', '.business', '.issuer-title']) {
       expect(firstFamily(html, selector)).toBe(FontFamilies.bodySemiBold);
@@ -320,7 +356,7 @@ describe('print fonts (Bug 2)', () => {
     // The back is Poppins, one registered family per weight (the user's sample).
     for (const selector of ['.back', '.ice-label', '.ice-line', '.terms li']) expect(firstFamily(html, selector)).toBe(FontFamilies.cardRegular);
     expect(firstFamily(html, '.ice-name')).toBe(FontFamilies.cardBold);
-    for (const selector of ['.terms-title', '.sign-name', '.sign-office']) expect(firstFamily(html, selector)).toBe(FontFamilies.cardSemiBold);
+    for (const selector of ['.terms-title', '.sign-office']) expect(firstFamily(html, selector)).toBe(FontFamilies.cardSemiBold);
     expect(firstFamily(html, '.sign-office-long')).toBe(FontFamilies.cardItalic);
     expect(rule(html, '.terms li')).toContain('Poppins, "Helvetica Neue", Helvetica, Arial, sans-serif');
     // Each face is registered at normal weight: no synthetic bold on top of a bold face.
@@ -337,7 +373,6 @@ describe('back of the card (AC1, AC2, AC4)', () => {
   it('has the fixed back text', () => {
     expect(ID_CARD_EMERGENCY_LABEL).toBe('In case of emergency, please contact:');
     expect(ID_CARD_TERMS_TITLE).toBe('ID Terms of Use');
-    expect(ID_CARD_BACK_SIGNATORY).toBe('Unique B. Enoc');
     expect(ID_CARD_BACK_SIGNATORY_OFFICE).toBe('OCM');
     expect(ID_CARD_BACK_SIGNATORY_OFFICE_LONG).toBe('(Office of the City Market)');
   });
@@ -368,6 +403,20 @@ describe('back of the card (AC1, AC2, AC4)', () => {
     expect(titleCase('TVA (TEST) VENDORS', ['TVA'])).toBe('TVA (Test) Vendors');
   });
 
+  it('keeps a dashed code upper case (AC7)', () => {
+    expect(titleCase('SAVE-A MARKET', ['SAVE-A'])).toBe('SAVE-A Market');
+    expect(titleCase('(SAVE-A) MARKET', ['save-a'])).toBe('(SAVE-A) Market');
+    expect(titleCase('SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION', ['SAVE-A'])).toBe(
+      'Sidewalk Area Vendors Empowerment - Association',
+    );
+    const [first, , third] = cardTerms({
+      associationName: 'SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION',
+      associationCode: 'save-a',
+    });
+    expect(first).toContain('the Sidewalk Area Vendors Empowerment - Association (SAVE-A).');
+    expect(third).toContain('to the SAVE-A officers');
+  });
+
   it('formats the emergency contact; blanks become null', () => {
     expect(formatPhMobile('09180001111')).toBe('0918-000-1111');
     expect(formatPhMobile('+639180001111')).toBe('+63 918-000-1111');
@@ -382,16 +431,16 @@ describe('back of the card (AC1, AC2, AC4)', () => {
     });
   });
 
-  it('prints front then back per card, in order, on the same pair page size', () => {
+  it('prints front then back per card, in order, each on a 100 x 150 mm page', () => {
     const html = buildIdCardsHtml([
       plaza({ fullName: 'Alpha Testvendor', emergencyContactName: 'Testo Contacta', emergencyContactAddress: 'Test Lane 3', emergencyContactNumber: '09180001111' }),
       card({ vendorId: 'CEB-VND-2026-0419', fullName: 'Bravo Testvendor' }),
     ]);
     expect(html.match(/@page/g)).toHaveLength(1);
-    expect(html).toContain('@page { size: 110mm 85.6mm; margin: 0; }');
+    expect(html).toContain('@page { size: 100mm 150mm; margin: 0; }');
     const sides = [...html.matchAll(/<section class="card( back)?">/g)].map((m) => (m[1] ? 'back' : 'front'));
     expect(sides).toEqual(['front', 'back', 'front', 'back']);
-    expect(html).toContain('.card { width: 54mm; height: 85.6mm;');
+    expect(html).toContain('.card { width: 57.07mm; height: 85.6mm; zoom: 1.752336;');
     // [document head, front 1, back 1, front 2, back 2]
     const [, , back1, , back2] = html.split(/(?=<section class="card)/);
     // Sample order: label, name, address, number, terms title, 3 bullets, signatory.
@@ -404,8 +453,7 @@ describe('back of the card (AC1, AC2, AC4)', () => {
       'renewed as required by the Plaza Testa Vendors Association (PTVA).',
       'designated Plaza Testa vending area.',
       'to the PTVA officers',
-      ID_CARD_BACK_SIGNATORY,
-      `<span class="sign-office">${ID_CARD_BACK_SIGNATORY_OFFICE}</span>`,
+          `<span class="sign-office">${ID_CARD_BACK_SIGNATORY_OFFICE}</span>`,
       `<em class="sign-office-long">${ID_CARD_BACK_SIGNATORY_OFFICE_LONG}</em>`,
     ].map((text) => back1.indexOf(text));
     expect(order.every((i) => i >= 0)).toBe(true);
@@ -442,11 +490,14 @@ describe('back of the card (AC1, AC2, AC4)', () => {
     for (const selector of ['.ice-label', '.ice-name', '.ice-line', '.terms li', '.sign-office', '.sign-office-long']) {
       expect(rule(html, selector)).toContain(`color: ${IdCardColors.text};`);
     }
-    for (const selector of ['.terms-title', '.sign-name']) expect(rule(html, selector)).toContain(`color: ${IdCardColors.accent};`);
+    expect(rule(html, '.terms-title')).toContain(`color: ${IdCardColors.accent};`);
+    // id-card-4x6: the signatory's name is no longer printed, only the office.
+    expect(html).not.toContain('sign-name');
+    expect(html).not.toContain('Unique B. Enoc');
     expect(rule(html, '.terms li::marker')).toContain(`color: ${IdCardColors.text};`);
     expect(rule(html, '.back')).toContain(`color: ${IdCardColors.text};`);
     // No navy back text any more.
-    for (const selector of ['.back', '.ice-label', '.ice-name', '.ice-line', '.terms-title', '.terms li', '.sign-name', '.sign-office', '.sign-office-long']) {
+    for (const selector of ['.back', '.ice-label', '.ice-name', '.ice-line', '.terms-title', '.terms li', '.sign-office', '.sign-office-long']) {
       expect(rule(html, selector)).not.toContain('color: #00274A;');
     }
     expect(rule(html, '.back > *')).toContain(`text-shadow: 0.1mm 0.1mm 0 ${IdCardColors.backTextShadow};`);
@@ -464,25 +515,27 @@ describe('back of the card (AC1, AC2, AC4)', () => {
   });
 });
 
-describe('print layout (front+back pair per page)', () => {
+describe('print layout (one 100 x 150 mm page per face, id-card-4x6)', () => {
   const batch = [
     card(),
     card({ vendorId: 'CEB-VND-2026-0419', fullName: 'Bravo Testvendor' }),
     card({ vendorId: 'CEB-VND-2026-0420', fullName: 'Charlie Testvendor' }),
   ];
-  const pairsOf = (html: string) => html.split('<div class="pair">').slice(1);
+  const pagesOf = (html: string) => html.split('<div class="page">').slice(1);
 
-  it('uses a single pair-size page rule with no A4 sheet or cut guides', () => {
+  it('uses a single 100 x 150 mm page rule with no A4 sheet or cut guides', () => {
     const html = buildIdCardsHtml(batch, 'Batch', BACKGROUNDS);
-    expect(html.match(/@page \{[^}]*\}/g)).toEqual(['@page { size: 110mm 85.6mm; margin: 0; }']);
+    expect(html.match(/@page \{[^}]*\}/g)).toEqual(['@page { size: 100mm 150mm; margin: 0; }']);
     // Embedded base64 images (the seal) can contain any letters, so check the markup without them.
     const markup = html.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g, 'data:image/png;base64,…');
     expect(markup).not.toContain('A4');
     expect(markup).not.toContain('sheet');
     expect(markup).not.toContain('outline');
-    expect(markup).not.toMatch(/transform|zoom:/);
+    expect(markup).not.toMatch(/transform/);
+    // The face is scaled up uniformly by the one zoom: 57.07 x 85.6 design mm -> 100 x 150 mm.
+    expect(markup.match(/zoom:/g)).toHaveLength(1);
     expect(html).toMatch(/\.card \{[^}]*print-color-adjust: exact;/);
-    expect(html).toContain('.card { width: 54mm; height: 85.6mm;');
+    expect(html).toContain('.card { width: 57.07mm; height: 85.6mm; zoom: 1.752336;');
     expect(html.split(FRONT)).toHaveLength(2);
     expect(html.split(BACK)).toHaveLength(2);
     expect(html.match(/--card-front:/g)).toHaveLength(1);
@@ -492,56 +545,66 @@ describe('print layout (front+back pair per page)', () => {
   it('centres the printed seal in its ring: flex-centred frame, block image, whole-px inset (Revision 7)', () => {
     const html = buildIdCardsHtml([card()]);
     const seal = rule(html, '.seal');
-    expect(seal).toContain('width: 8mm; height: 8mm;');
+    expect(seal).toContain('width: 10.5mm; height: 10.5mm;');
     expect(seal).toContain('display: flex; align-items: center; justify-content: center;');
     expect(seal).toContain(`border: 0.4mm solid ${IdCardColors.ring};`);
     const img = rule(html, '.seal img');
     expect(img).toContain('display: block; flex-shrink: 0;');
-    // 8 mm minus a 3 px inset each side (0.7 mm = 2.65 px, rounded) so ring and image snap alike.
-    expect(img).toContain('width: calc(8mm - 6px); height: calc(8mm - 6px);');
+    // 11.5 mm minus a whole-px inset each side after the print zoom (0.6 mm x 1.7523 = 3.97 px, rounded to 4 px,
+    // so 2.2827 design px each side), so ring and image snap alike.
+    expect(img).toContain('width: calc(10.5mm - 3.4240px); height: calc(10.5mm - 3.4240px);');
+    // Revision 11: no inner padding (the logo fills its ring); the inset is still a whole 6 printed px.
+    expect(Math.round(3.424 * 1.752336 * 1000) / 1000).toBe(6);
   });
 
-  it('prints the City of Cebu seal image, not the old "CP" mark', () => {
+  it('prints the City seal left, the CCFAVA name centred and the CCFAVA logo right, not the old "CP" mark (Revision 13)', () => {
     const html = buildIdCardsHtml(batch, 'Batch', BACKGROUNDS);
-    expect(html).toMatch(/<span class="seal"><img src="data:image\/png;base64,[A-Za-z0-9+/=]+" alt="" aria-hidden="true"\/><\/span>/);
+    const head = html.slice(html.indexOf('<header class="head">'), html.indexOf('</header>'));
+    expect(head.indexOf(`<span class="seal"><img src="${CEBU_CITY_SEAL_DATA_URI}"`)).toBeGreaterThan(-1);
+    expect(head.indexOf('<span class="title">')).toBeGreaterThan(head.indexOf(CEBU_CITY_SEAL_DATA_URI));
+    expect(head.indexOf(`<span class="seal seal-right"><img src="${CCFAVA_LOGO_DATA_URI}"`)).toBeGreaterThan(head.indexOf('<span class="title">'));
+    expect(rule(html, '.seal-right')).toContain('margin-right: -2.5mm;');
+    expect(rule(html, '.title')).toContain('text-align: center;');
+    expect(rule(html, '.title')).toMatch(/position: absolute; left: 0; right: 0; top: \d+(\.\d+)?mm;/);
+    expect(rule(html, '.head')).toContain('position: relative;');
+    expect(rule(html, '.head')).toContain('height: 15mm;');
     expect(html).not.toContain('>CP<');
   });
 
-  it('lays each pair out as a 110 x 85.6 mm white flex row with a 2 mm gutter', () => {
+  it('lays each page out as a white 100 x 150 mm box holding one face', () => {
     const html = buildIdCardsHtml(batch);
-    const rule = /\.pair \{([^}]*)\}/.exec(html)?.[1] ?? '';
-    expect(rule).toContain('display: flex; flex-direction: row;');
-    expect(rule).toContain('width: 110mm; height: 85.6mm;');
-    expect(rule).toContain('gap: 2mm;');
+    const rule = /\.page \{([^}]*)\}/.exec(html)?.[1] ?? '';
+    expect(rule).toContain('width: 100mm; height: 150mm;');
+    expect(rule).toContain('overflow: hidden;');
     expect(rule).toContain('background: #FFFFFF;');
-    // Faces keep their exact size inside the row.
-    expect(html).toContain('.pair > .card { flex-shrink: 0; }');
+    // The face is the page's only child and fills it after the zoom.
+    expect(html).not.toContain('.page > .card');
   });
 
-  it('gives N vendors N pairs in order, each front then back', () => {
+  it('gives N vendors 2N pages in order, front then back, one face per page', () => {
     const html = buildIdCardsHtml(batch);
-    const pairs = pairsOf(html);
-    expect(pairs).toHaveLength(3);
-    pairs.forEach((pair) => {
-      const faces = [...pair.matchAll(/<section class="card( back)?">/g)].map((m) => (m[1] ? 'back' : 'front'));
-      expect(faces).toEqual(['front', 'back']);
-      expect(pair.match(/ID NO: /g)).toHaveLength(1);
+    const pages = pagesOf(html);
+    expect(pages).toHaveLength(6);
+    const faces = pages.map((page) => {
+      const found = [...page.matchAll(/<section class="card( back)?">/g)].map((m) => (m[1] ? 'back' : 'front'));
+      expect(found).toHaveLength(1);
+      return found[0];
     });
-    const ids = pairs.map((pair) => /ID NO: <span class="id-value">([A-Z0-9-]+)</.exec(pair)?.[1]);
+    expect(faces).toEqual(['front', 'back', 'front', 'back', 'front', 'back']);
+    const ids = pages.filter((_, i) => i % 2 === 0).map((page) => /ID NO: <span class="id-value">([A-Z0-9-]+)</.exec(page)?.[1]);
     expect(ids).toEqual(['CEB-VND-2026-0418', 'CEB-VND-2026-0419', 'CEB-VND-2026-0420']);
-    // Every face sits inside a pair.
     expect(html.match(/<section class="card/g)).toHaveLength(6);
   });
 
-  it('breaks after every pair but the last and never inside a pair', () => {
+  it('breaks after every page but the last and never inside a page', () => {
     const html = buildIdCardsHtml(batch);
-    const rule = /\.pair \{([^}]*)\}/.exec(html)?.[1] ?? '';
+    const rule = /\.page \{([^}]*)\}/.exec(html)?.[1] ?? '';
     expect(rule).toContain('page-break-inside: avoid; break-inside: avoid;');
     expect(rule).toContain('page-break-after: always; break-after: page;');
-    expect(html).toContain('.pair:last-child { page-break-after: auto; break-after: auto; }');
+    expect(html).toContain('.page:last-child { page-break-after: auto; break-after: auto; }');
     // Faces no longer break pages themselves.
     expect(html).not.toMatch(/\.card(:last-child)? \{[^}]*break-after/);
-    // Every pair is a direct child of <body>, so the last pair is the last child.
+    // Every page is a direct child of <body>, so the last page is the last child.
     expect(html).toMatch(/<\/section>\n<\/div>\n<\/body>/);
   });
 });

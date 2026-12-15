@@ -107,7 +107,7 @@ sign-in. Cards open it from a normal phone camera only when their QR is a link, 
 default**.
 
 `EXPO_PUBLIC_VENDOR_LINK_ORIGIN` turns it on: set it to the address to print, for example
-`https://cebucitypass.com` in `.env`. Only `https://host` is accepted (no port or path). Anything else,
+`https://cebu.citypass.ph` in `.env`. Only `https://host` is accepted (no port or path). Anything else,
 or no value, prints plain tokens.
 
 Turn it on in this order:
@@ -121,22 +121,58 @@ Turn it on in this order:
 5. Print one card and check it with an iPhone camera, an Android camera and the new Verifier before
    printing more.
 
+**Printed addresses so far (prod):** cards printed until 2026-12-09 link to
+`https://citypass-portal.expo.app`; cards printed on 2026-12-09 and 2026-12-10 link to
+`https://citypass-29c3b.web.app`; cards printed from 2026-12-10 on link to `https://cebu.citypass.ph`
+(`env/prod.env` and `.env.production`). All three must stay live (`npm run deploy:prod` serves web.app and
+cebu.citypass.ph): after every `npm run deploy:prod`, run
+`EAS_NO_VCS=1 npx eas-cli@latest deploy --prod --non-interactive` (it reuses `dist/` from that deploy). The Verifier reads only the token in a link, so cards scan whatever the address.
+
 A printed address must stay live until the last card carrying it expires. To stop printing links,
 unset the value and redeploy. Cards printed before step 4 keep working in the Verifier but do not open
 the page.
 
-## Deploying to production (cebucitypass.com)
+## Hidden modules
+
+The Street Sweepers and CCTO Personnel modules are **hidden** in the portal. One switch controls
+this: `MODULE_ENABLED` in `src/constants/modules.ts` (`streetSweeper: false`, `ccto: false`). Set a
+module to `true` to bring it back. Nothing was deleted.
+
+While a module is off, the portal hides it from:
+
+- the sidebar and the mobile nav sheet (the module link, CCTO "Coming soon" and Sweeper Workflows);
+- its routes: `/street-sweepers/...` redirects to the user's own landing page;
+- landing: a street-sweeper-only account lands on `/home`;
+- the User Accounts role checklist (no Street Sweepers or CCTO Personnel box);
+- role badges and labels (an account with only hidden roles shows "No portal role").
+
+Roles are kept: saving an account never removes a hidden role it already has, and the role rules
+(`CHECKLIST_MODULES`, `sortRoles`, scopes, validation) are unchanged. The backend and the CityPass
+Verifier are not affected: street sweeper staff still activate and sign in to the Verifier.
+
+## Account activation links
+
+New accounts get a single-use activation link, valid for 24 hours. Portal accounts (Admin, Super
+Admin, Officer) get the link only: the admin copies or shares it, and the person opens it in a
+browser and creates a password. Verifier accounts (Inspector) also get a QR code to scan in the
+Verifier and create a PIN. Accounts with both kinds of role get both, and the link works once.
+
+**Release note:** the link uses the origin of the browser tab where the admin created it
+(`window.location.origin`). Create activation links from the production domain, or the links point
+to `web.app`, expo.app or `localhost`. Such a link still works while that origin serves the portal.
+
+## Deploying to production (cebu.citypass.ph)
 
 The web portal is served by **Firebase Hosting**, site `citypass-29c3b`:
 
-- `https://cebucitypass.com` is the primary domain.
-- `https://www.cebucitypass.com` redirects to the apex.
+- `https://cebu.citypass.ph` is the primary domain (a subdomain of `citypass.ph`, which leaves room for other cities).
 - `https://citypass-29c3b.web.app` is the always-on fallback.
-- `https://citypass-portal.expo.app` (EAS Hosting) stays live until it is retired.
+- `https://citypass-portal.expo.app` (EAS Hosting) stays live: QR codes on cards printed until 2026-12-09 link to it.
 
 The Hosting config (SPA rewrite, cache and security headers) is the `hosting` block in
-`../citypass-backend/firebase.json`. There is no staging environment and no CI: production deploys
-run from a developer machine.
+`../citypass-backend/firebase.json`; Hosting serves `../citypass-backend/hosting/`, a copy of `dist/`
+that the deploy script makes. Staging is the separate project `citypass-staging` (see "Environments").
+There is no CI: deploys run from a developer machine.
 
 ### Every deploy
 
@@ -163,8 +199,8 @@ its checks can be skipped:
    Functions, Firestore rules and Storage rules are never deployed by this script.
 6. **Smoke check.** Fetches `https://citypass-29c3b.web.app` and checks three things: `/` and
    `/vendors` serve the new `__common-*.js` hash, that bundle returns 200, and the ID card
-   backgrounds return 200. Then it runs the same checks on `https://cebucitypass.com`, but only
-   once that domain resolves in DNS.
+   backgrounds return 200. Then it runs the same checks on `https://cebu.citypass.ph`; until Firebase serves that domain
+   this part only warns (`REQUIRE_CUSTOM_DOMAIN=1` makes it fail).
 
 You need the Firebase CLI (`npm install -g firebase-tools`), logged in with
 `firebase login` as an account with Hosting access to `citypass-29c3b`.
@@ -174,29 +210,25 @@ You need the Firebase CLI (`npm install -g firebase-tools`), logged in with
 
 ### One-time setup (production changes: get approval first)
 
-1. **Storage CORS.** Apply `../citypass-backend/storage-cors.json`, which lists cebucitypass.com,
-   www, web.app, firebaseapp.com, expo.app and localhost. See "Storage CORS" in the backend README.
+1. **Storage CORS.** Apply `../citypass-backend/storage-cors.json`, which lists cebu.citypass.ph,
+   the staging hosts, web.app, firebaseapp.com, expo.app and localhost. See "Storage CORS" in the backend README.
    Without it, printed ID cards show initials instead of the photo.
 2. **Auth authorized domains.** Firebase console → Authentication → Settings → Authorized domains
-   → add `cebucitypass.com` and `www.cebucitypass.com`. `localhost`, `citypass-29c3b.firebaseapp.com`
+   → add `cebu.citypass.ph`. `localhost`, `citypass-29c3b.firebaseapp.com`
    and `citypass-29c3b.web.app` are already there. Email/password sign-in works without this,
    but emailed action links and any future OAuth provider need it.
 3. **First deploy.** Run `npm run deploy:prod`, then check https://citypass-29c3b.web.app.
-4. **Connect the domain** (after buying cebucitypass.com; Cloudflare Registrar is recommended):
-   1. Firebase console → Hosting → **Add custom domain** → `cebucitypass.com`. Firebase shows
+4. **Connect the domain** (after buying `citypass.ph` from dotPH or an accredited reseller):
+   1. Firebase console → Hosting → **Add custom domain** → `cebu.citypass.ph`. Firebase shows
       the DNS records to create: a TXT record for ownership and A records for the site. Copy the
       exact values from the console. Do not reuse values from an old guide.
-   2. Add `www.cebucitypass.com` too, and choose **Redirect to cebucitypass.com**.
-   3. Cloudflare → the domain → **DNS** → **Records**: create each record exactly as shown.
-      Set the proxy status of every A, AAAA and CNAME record to **DNS only (grey cloud)**. With
-      the orange-cloud proxy on, Firebase cannot verify the domain or issue its SSL certificate.
-      Remove any default parking records that conflict with them.
-   4. Wait for the console to show **Connected**. DNS can take minutes; the certificate can take
-      up to 24 hours. Until it is issued, the cebucitypass.com part of the smoke check fails
-      because the domain resolves but HTTPS does not work yet. The web.app part still passes.
-   5. Check https://cebucitypass.com: sign-in, the vendor list, the card preview with a photo,
-      the print preview, and the activation link, which should use the new origin. Check that
-      `https://www.cebucitypass.com` redirects to the apex.
+   2. At the registrar's DNS settings for `citypass.ph`, create each record exactly as shown, for the
+      host `cebu` (some panels want `cebu`, others `cebu.citypass.ph`). If the DNS is behind a
+      proxy such as Cloudflare, set it to DNS only, or Firebase cannot issue the SSL certificate.
+   3. Wait for the console to show **Connected**. DNS can take minutes; the certificate can take
+      up to 24 hours. Until it is issued, the cebu.citypass.ph part of the smoke check only warns.
+   4. Check https://cebu.citypass.ph: sign-in, the vendor list, the card preview with a photo,
+      the print preview, and the activation link, which should use the new origin.
 
 ## Get a fresh project
 
@@ -227,3 +259,14 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Environments (staging and production)
+
+| Environment | Firebase project | Env file | Run locally | Web build |
+|---|---|---|---|---|
+| Staging | `citypass-staging` | `env/staging.env` | `npm run web:staging` | `npm run export:web:staging` |
+| Production | `citypass-29c3b` | `env/prod.env` | `npm run web:prod` | `npm run export:web:prod` |
+
+- The scripts load the env file with `node --env-file`. Its values win over `.env` and `.env.development.local`, so the emulator switch is always off for staging and production. Plain `npm run web` still uses the local emulators.
+- `npm run deploy:staging` builds with `env/staging.env` and deploys Firebase Hosting to `citypass-staging` (https://citypass-staging.web.app). Production hosting still goes through `npm run deploy:prod`.
+- The env files hold Firebase web config only: public client identifiers, not secrets.

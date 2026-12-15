@@ -57,6 +57,18 @@ describe('web document titles', () => {
       await waitFor(() => expect(mockTitle).toBe('Vendor not found — CityPass Cebu'));
     });
 
+    it('inspection reports: "Inspection Reports — CityPass Cebu"', async () => {
+      await renderRouter(appRoutes(), { initialUrl: '/vendors/reports' });
+      await screen.findByRole('header', { name: 'Inspection Reports' });
+      await waitFor(() => expect(mockTitle).toBe('Inspection Reports — CityPass Cebu'));
+    });
+
+    it('report detail: "<result> — Report — CityPass Cebu"', async () => {
+      await renderRouter(appRoutes(), { initialUrl: '/vendors/reports/rpt0001' });
+      await screen.findByTestId('report-summary');
+      await waitFor(() => expect(mockTitle).toBe('Fake ID Card — Report — CityPass Cebu'));
+    });
+
     it('settings: "Settings — CityPass Cebu"', async () => {
       await renderRouter(appRoutes(), { initialUrl: '/settings' });
       await screen.findByText('Appearance');

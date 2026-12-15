@@ -18,6 +18,11 @@ import { loadLeafletMap, type LeafletMapModule } from '../RouteMap/load-leaflet-
 import type { RouteMapProps } from '../RouteMap/types';
 import { StreetSweepersScreen } from '../StreetSweepersScreen';
 
+// The Street Sweepers module is hidden by default (`@/constants/modules`); this suite tests it switched on.
+jest.mock('@/constants/modules', () => ({
+  MODULE_ENABLED: { officer: true, inspector: true, streetSweeper: true, ccto: true },
+}));
+
 jest.mock('../RouteMap/load-leaflet-map', () => ({ loadLeafletMap: jest.fn() }));
 // Not inside a router here; the title is covered by the native routing test.
 jest.mock('expo-router/head', () => ({ __esModule: true, default: () => null }));

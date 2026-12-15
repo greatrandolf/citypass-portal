@@ -31,11 +31,20 @@ describe('Firebase error mapping', () => {
     ['functions/invalid-argument', 'validation'],
     ['functions/resource-exhausted', 'sequence-exhausted'],
     ['functions/not-found', 'not-found'],
+    ['functions/failed-precondition', 'deactivated'],
+    ['functions/aborted', 'busy'],
+    ['aborted', 'busy'],
     ['functions/internal', 'unknown'],
     ['functions/permission-denied', 'unknown'],
     ['storage/unauthorized', 'photo'],
   ])('callable %s -> VendorError %s', (code, expected) => {
     expect(toVendorError(fbError(code)).code).toBe(expected);
+  });
+
+  it('maps functions/aborted to the busy message', () => {
+    expect(toVendorError(fbError('functions/aborted')).message).toBe(
+      'Many vendors are being registered right now. Please try again.',
+    );
   });
 
   it('carries server fieldErrors on validation errors', () => {

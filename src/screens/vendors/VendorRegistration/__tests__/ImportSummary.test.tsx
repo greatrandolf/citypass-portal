@@ -5,13 +5,21 @@ import type { WorkbookImportResult } from '@/hooks/use-vendors';
 import { Colors } from '@/constants/theme';
 
 import { setOsColorScheme } from '../../../../../jest/os-color-scheme';
-import { duplicateMatchText, ImportSummary, importSummaryMessage, type DuplicateSkip } from '../ImportSummary';
+import {
+  batchLines,
+  duplicateMatchText,
+  ImportSummary,
+  importStoppedMessage,
+  importSummaryMessage,
+  type DuplicateSkip,
+} from '../ImportSummary';
+import type { Vendor } from '@/services/vendors';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () =>
   jest.requireActual('../../../../../jest/os-color-scheme').colorSchemeModule,
 );
 
-const DUP_REASON = 'A vendor with this name is already registered in this association';
+const DUP_REASON = 'A vendor with the same details is already registered in this association';
 // Synthetic rows: one matches a stored vendor, one an earlier row in the same file.
 const storedDup: DuplicateSkip = {
   sheet: 'Sheet1',
@@ -77,6 +85,16 @@ describe('ImportSummary', () => {
     expect(
       importSummaryMessage(result({ skipped: [storedDup, inFileDup, { sheet: 'S', row: 4, reason: 'x' }] })),
     ).toBe('Imported 0 vendors from 1 association. Skipped 3 rows (2 duplicates). 0 warnings.');
+  });
+
+  it('counts busy-skipped rows in the summary message (import again)', () => {
+    const busy = { sheet: 'S', row: 7, reason: 'Many vendors were being registered at the same time. Import this row again' };
+    expect(importSummaryMessage(result({ skipped: [storedDup, busy, { ...busy, row: 8 }] }))).toBe(
+      'Imported 0 vendors from 1 association. Skipped 3 rows (1 duplicate, 2 not imported — busy, import again). 0 warnings.',
+    );
+    expect(importSummaryMessage(result({ skipped: [busy] }))).toBe(
+      'Imported 0 vendors from 1 association. Skipped 1 row (1 not imported — busy, import again). 0 warnings.',
+    );
   });
 
   it('describes the match: a stored vendor ID, or the earlier row (with its sheet if different)', () => {
@@ -147,5 +165,64 @@ describe('ImportSummary', () => {
   it('shows import errors', async () => {
     await render(<ImportSummary result={null} error="This file is larger than 5 MB." onDismiss={jest.fn()} />);
     expect(screen.getByTestId('import-error')).toHaveTextContent(/This file is larger than 5 MB\./);
+  });
+
+  describe('batched imports (batched-import-progress)', () => {
+    const created = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `V${i}` }) as Vendor); // Only counts matter.
+    const batches = [
+      { sheets: [{ sheet: 'Sheet1', firstRow: 4, lastRow: 503, count: 500 }], status: 'imported' as const },
+      { sheets: [{ sheet: 'Sheet2', firstRow: 4, lastRow: 503, count: 500 }], status: 'imported' as const },
+      { sheets: [{ sheet: 'Sheet3', firstRow: 4, lastRow: 503, count: 500 }], status: 'failed' as const },
+      { sheets: [{ sheet: 'Sheet4', firstRow: 4, lastRow: 503, count: 500 }], status: 'not-run' as const },
+      { sheets: [{ sheet: 'Sheet5', firstRow: 4, lastRow: 9, count: 6 }, { sheet: 'Sheet6', firstRow: 4, lastRow: 4, count: 1 }], status: 'not-run' as const },
+    ];
+
+    it('words the stop exactly as planned', () => {
+      expect(importStoppedMessage({ batch: 3, total: 5, percent: 60 })).toBe(
+        'Import stopped at 60% (batch 3 of 5). Rows already saved are kept — import the same file again to finish; saved rows are skipped as duplicates.',
+      );
+      expect(batchLines(batches)).toEqual([
+        'Batch 1 of 5 (imported): Sheet1 rows 4–503',
+        'Batch 2 of 5 (imported): Sheet2 rows 4–503',
+        'Batch 3 of 5 (failed): Sheet3 rows 4–503',
+        'Batch 4 of 5 (not run): Sheet4 rows 4–503',
+        'Batch 5 of 5 (not run): Sheet5 rows 4–9, Sheet6 row 4',
+      ]);
+    });
+
+    it('AC5: shows the combined counts, the stopped message with the reason, and the batch list', async () => {
+      await render(
+        <ImportSummary
+          result={result({
+            created: created(1000),
+            batches,
+            stopped: { batch: 3, total: 5, percent: 40, reason: 'Many vendors are being registered right now. Please try again.' },
+          })}
+          error={null}
+          onDismiss={jest.fn()}
+        />,
+      );
+      expect(screen.getByTestId('import-summary')).toHaveTextContent(/Imported 1000 vendors from 1 association\./);
+      expect(screen.getByTestId('import-stopped')).toHaveTextContent(
+        /Import stopped at 40% \(batch 3 of 5\)\. Rows already saved are kept — import the same file again to finish; saved rows are skipped as duplicates\./,
+      );
+      expect(screen.getByTestId('import-stopped-reason')).toHaveTextContent(
+        'Batch 3 failed: Many vendors are being registered right now. Please try again.',
+      );
+      await fireEvent.press(screen.getByRole('button', { name: 'Show details' }));
+      expect(screen.getByText('Batch 3 of 5 (failed): Sheet3 rows 4–503')).toBeOnTheScreen();
+    });
+
+    it('a completed batched import has no stopped message', async () => {
+      await render(
+        <ImportSummary
+          result={result({ created: created(1200), batches: batches.map((b) => ({ ...b, status: 'imported' as const })), stopped: null })}
+          error={null}
+          onDismiss={jest.fn()}
+        />,
+      );
+      expect(screen.queryByTestId('import-stopped')).toBeNull();
+      expect(screen.getByTestId('import-summary')).toHaveTextContent(/Imported 1200 vendors/);
+    });
   });
 });

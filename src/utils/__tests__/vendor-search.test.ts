@@ -121,6 +121,16 @@ describe('selectedForPrint (Amendment A)', () => {
     expect(selectedForPrint(undefined, all, 'x')).toEqual([]);
   });
 
+  it('never returns deactivated (revoked) vendors (vendor-deactivate AC7)', () => {
+    const withStatus = [
+      { ...LIST[0], status: 'active' as const },
+      { ...LIST[1], status: 'revoked' as const },
+      { ...LIST[2], status: 'active' as const },
+    ];
+    expect(ids(selectedForPrint(withStatus, all, ''))).toEqual(['0001', '0003']);
+    expect(selectedForPrint(withStatus, new Set([LIST[1].id]), '')).toEqual([]);
+  });
+
   it('under an association tab returns only the selected vendors of that association (association-filter-tabs AC9)', () => {
     expect(ids(selectedForPrint(LIST, all, '', 'all'))).toEqual(['0001', '0002', '0003']);
     expect(ids(selectedForPrint(LIST, all, '', 'SVA'))).toEqual(['0002']);

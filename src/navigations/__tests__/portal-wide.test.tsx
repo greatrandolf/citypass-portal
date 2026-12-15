@@ -38,8 +38,9 @@ describe('portal shell at 1440 px', () => {
     // An officer without the streetSweeper role does not see the Street Sweepers module.
     expect(screen.queryByRole('link', { name: /Street Sweepers/ })).toBeNull();
     expect(screen.queryByText('Sweeper Workflows')).toBeNull();
-    expect(screen.getByRole('link', { name: 'CCTO Personnel, coming soon' })).toBeDisabled();
-    expect(screen.getAllByText('Coming soon')).toHaveLength(1);
+    // CCTO Personnel is hidden by the module switch (`@/constants/modules`), so nothing is "coming soon".
+    expect(screen.queryByRole('link', { name: /CCTO Personnel/ })).toBeNull();
+    expect(screen.queryByText('Coming soon')).toBeNull();
     expect(screen.getByRole('link', { name: 'Registration & Issuance' })).toBeSelected();
     expect(screen.getByRole('link', { name: 'Profile & QR Pass View' })).not.toBeSelected();
     // AM12: the sidebar footer (Settings, profile, Sign out) is gone.

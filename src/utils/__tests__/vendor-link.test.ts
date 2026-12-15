@@ -44,3 +44,24 @@ describe('vendorQrPayload', () => {
     },
   );
 });
+
+/** qr-link-web-app (2026-12-09): new prod cards link to Firebase Hosting; earlier cards keep expo.app. */
+describe('production QR link address', () => {
+  // Plain file reads: the build loads these with `node --env-file` (export:web:*) or Expo's dotenv.
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { readFileSync } = require('fs') as typeof import('fs');
+  const { join } = require('path') as typeof import('path');
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  const origin = (file: string) =>
+    /^EXPO_PUBLIC_VENDOR_LINK_ORIGIN=(.*)$/m.exec(readFileSync(join(__dirname, '../../..', file), 'utf8'))?.[1].trim();
+
+  it.each(['env/prod.env', '.env.production'])('%s prints https://cebu.citypass.ph (qr-link-cebu-domain)', (file) => {
+    expect(origin(file)).toBe('https://cebu.citypass.ph');
+    set(origin(file));
+    expect(vendorQrPayload(TOKEN)).toBe(`https://cebu.citypass.ph/v#${TOKEN}`);
+  });
+
+  it('staging still prints its own address', () => {
+    expect(origin('env/staging.env')).toBe('https://citypass-staging.web.app');
+  });
+});

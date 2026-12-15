@@ -58,6 +58,21 @@ const light = {
   /** QR modules are always printed dark on white, in every theme. */
   qrDark: '#000000',
   qrLight: '#FFFFFF',
+  /**
+   * A deactivated vendor's queue row (vendor-deactivate AC12): light red rgb(255, 218, 214) with dark red
+   * text, icons, borders and previewed bar (#93000A, 7.24:1; white was tried and was unreadable). A
+   * previewed row keeps this base red (its left bar marks it); only a press deepens it (#FFC4BD,
+   * 6.18:1). Same in both themes.
+   */
+  deactivatedRow: '#FFDAD6',
+  deactivatedRowPressed: '#FFC4BD',
+  onDeactivatedRow: '#93000A',
+  /**
+   * The open editor of a deactivated vendor (AC12): light red rgb(255, 218, 214), so the editor's
+   * usual text roles stay readable on it: onSurface 13.21:1, onSurfaceVariant 7.24, primary 11.70,
+   * error 5.00, warning 5.49.
+   */
+  deactivatedEditor: '#FFDAD6',
 } as const;
 
 export type ColorRole = keyof typeof light;
@@ -110,6 +125,13 @@ const dark: ColorPalette = {
   scrim: 'rgba(0, 0, 0, 0.6)',
   qrDark: '#000000',
   qrLight: '#FFFFFF',
+  // The deactivated row is the same light red rgb(255, 218, 214) with dark red text in both themes (7.24:1; 6.18:1 pressed).
+  deactivatedRow: '#FFDAD6',
+  deactivatedRowPressed: '#FFC4BD',
+  onDeactivatedRow: '#93000A',
+  // The deactivated editor is the dark errorContainer red, so the dark theme's light text roles stay
+  // readable on it: onSurface 7.24:1, onSurfaceVariant 5.48, primary 5.49, error 5.51, warning 6.49.
+  deactivatedEditor: '#93000A',
 };
 
 export const Colors: { light: ColorPalette; dark: ColorPalette } = { light, dark };
@@ -149,6 +171,8 @@ export const MinTouchTarget = 44;
 export const FontFamilies = {
   displaySemiBold: 'WixMadeforDisplay_600SemiBold',
   displayBold: 'WixMadeforDisplay_700Bold',
+  /** ExtraBold: the ID card front title only (id-card-4x6 Revision 4). */
+  displayExtraBold: 'WixMadeforDisplay_800ExtraBold',
   bodyRegular: 'RadioCanadaBig_400Regular',
   bodyMedium: 'RadioCanadaBig_500Medium',
   bodySemiBold: 'RadioCanadaBig_600SemiBold',
@@ -186,6 +210,7 @@ const PRINT_MONO_FALLBACK = '"Red Hat Mono", ui-monospace, Menlo, Consolas, mono
 export const Fonts = {
   display: family('displayBold'),
   displaySemiBold: family('displaySemiBold'),
+  displayExtraBold: family('displayExtraBold'),
   body: family('bodyRegular'),
   bodyMedium: family('bodyMedium'),
   bodySemiBold: family('bodySemiBold'),
@@ -207,6 +232,7 @@ export const Fonts = {
   printSansSemiBold: `${FontFamilies.bodySemiBold}, ${PRINT_SANS_FALLBACK}`,
   printSansBold: `${FontFamilies.bodyBold}, ${PRINT_SANS_FALLBACK}`,
   printDisplay: `${FontFamilies.displayBold}, "Wix Madefor Display", "Helvetica Neue", Helvetica, Arial, sans-serif`,
+  printDisplayExtraBold: `${FontFamilies.displayExtraBold}, "Wix Madefor Display", "Helvetica Neue", Helvetica, Arial, sans-serif`,
   printMono: `${FontFamilies.monoRegular}, ${PRINT_MONO_FALLBACK}`,
   printMonoBold: `${FontFamilies.monoBold}, ${PRINT_MONO_FALLBACK}`,
   printCard: `${FontFamilies.cardRegular}, ${PRINT_CARD_FALLBACK}`,
@@ -261,6 +287,10 @@ export const IdCardColors = {
   accent: light.secondaryContainer,
   /** White text on the front. */
   text: light.onPrimary,
+  /** The front title (association name): near-black, extra bold, with a white glow (id-card-4x6 Revisions 3-4). */
+  title: '#0B1424',
+  /** White shadow under the near-black title (Revision 3, like the user's sample). */
+  titleShadow: 'rgba(255, 255, 255, 0.95)',
   qrTile: light.qrLight,
   qrDark: light.qrDark,
   qrLight: light.qrLight,

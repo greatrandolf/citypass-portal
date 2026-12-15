@@ -5,7 +5,7 @@
  * instead, so the native bundle never contains SheetJS.
  */
 import { loadSheetJs, type SheetJs } from '@/services/sheetjs';
-import { ImportError, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from '@/services/import-error';
+import { ImportError, MAX_FILE_IMPORT_ROWS, MAX_IMPORT_BYTES } from '@/services/import-error';
 import type { SheetTable } from '@/utils/association-sheet';
 import { decodeUtf8 } from '@/utils/utf8';
 
@@ -21,7 +21,7 @@ const ACCEPT = [
   'text/csv',
 ].join(',');
 const SUPPORTED_EXTENSIONS = ['xlsx', 'xls', 'csv'] as const;
-/** Header + title rows allowed per sheet on top of the data-row limit. */
+/** Header + title rows allowed per sheet on top of the file's data-row limit. */
 const SHEET_ROW_ALLOWANCE = 50;
 
 export type PickedSpreadsheet = { name: string; bytes: Uint8Array };
@@ -109,7 +109,8 @@ export async function readWorkbook({ name, bytes }: PickedSpreadsheet): Promise<
     throw unreadable;
   }
   try {
-    const sheetRows = MAX_IMPORT_ROWS + SHEET_ROW_ALLOWANCE;
+    // The file cap, not the per-call limit: a 700-row sheet is read whole and split into batches.
+    const sheetRows = MAX_FILE_IMPORT_ROWS + SHEET_ROW_ALLOWANCE;
     const workbook =
       extensionOf(name) === 'csv'
         ? // CSV: keep every value as text so phone numbers keep their leading zero.

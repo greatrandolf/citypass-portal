@@ -5,10 +5,12 @@
  */
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
 
+import type { ImportProgress } from '@/hooks/import-orchestrator';
 import { useImportVendors, type WorkbookImportResult } from '@/hooks/use-vendors';
 import { exportPdf, loadCardBackgroundDataUris, loadPhotoDataUri, printHtml, SPREADSHEET_IMPORT_SUPPORTED } from '@/services';
 import { ALL_ASSOCIATIONS } from '@/utils/association-filter';
 import { buildIdCardsHtml, type IdCardData } from '@/utils/id-card-html';
+import { ALL_STATUSES, type VendorStatusFilter } from '@/utils/vendor-status-filter';
 
 export type PreviewSource = { kind: 'draft' } | { kind: 'vendor'; id: string };
 
@@ -33,6 +35,12 @@ export type VendorWorkspace = {
    */
   queueAssociation: string;
   setQueueAssociation: (association: string) => void;
+  /**
+   * The batch queue's status filter (All / Active / Deactivated, vendor-deactivate Amendment F). Like
+   * the search, Print Selected and Export Print Batch send only the selected vendors it shows.
+   */
+  queueStatus: VendorStatusFilter;
+  setQueueStatus: (status: VendorStatusFilter) => void;
   /** null until the user picks something; screens default to the first vendor. */
   preview: PreviewSource | null;
   showVendor: (id: string) => void;
@@ -42,6 +50,10 @@ export type VendorWorkspace = {
   canImport: boolean;
   importFile: () => void;
   isImporting: boolean;
+  /** Progress of the running import once a file is picked; null otherwise (and while the picker is open). */
+  importProgress: ImportProgress | null;
+  /** The Import button's label while importing: `Importing… 40%` (just `Importing…` before a file is picked). */
+  importLabel: string;
   importResult: WorkbookImportResult | null;
   importError: string | null;
   dismissImport: () => void;
@@ -51,6 +63,11 @@ export type VendorWorkspace = {
   notice: Notice | null;
   setNotice: (notice: Notice | null) => void;
 };
+
+/** `Importing… N%` once a file is picked, `Importing…` before. */
+export function importLoadingLabel(progress: ImportProgress | null): string {
+  return progress ? `Importing… ${progress.percent}%` : 'Importing…';
+}
 
 const WorkspaceContext = createContext<VendorWorkspace | null>(null);
 
@@ -62,9 +79,11 @@ export function VendorWorkspaceProvider({ children }: { children: ReactNode }) {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [queueSearch, setQueueSearch] = useState('');
   const [queueAssociation, setQueueAssociation] = useState<string>(ALL_ASSOCIATIONS);
+  const [queueStatus, setQueueStatus] = useState<VendorStatusFilter>(ALL_STATUSES);
   const [preview, setPreview] = useState<PreviewSource | null>(null);
   const [importResult, setImportResult] = useState<WorkbookImportResult | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [isPrinting, setPrinting] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const importMutation = useImportVendors();
@@ -95,17 +114,23 @@ export function VendorWorkspaceProvider({ children }: { children: ReactNode }) {
   const { mutate: runImport, isPending: isImporting } = importMutation;
   const importFile = useCallback(() => {
     if (!SPREADSHEET_IMPORT_SUPPORTED) return;
-    runImport(undefined, {
-      onSuccess: (result) => {
-        if (!result) return; // Picker cancelled: change nothing.
-        setImportError(null);
-        setImportResult(result);
+    setImportProgress(null);
+    runImport(
+      // The runner reports 0 once a file is picked, then per batch (never decreasing), then 100.
+      { onProgress: setImportProgress },
+      {
+        onSettled: () => setImportProgress(null),
+        onSuccess: (result) => {
+          if (!result) return; // Picker cancelled: change nothing.
+          setImportError(null);
+          setImportResult(result);
+        },
+        onError: (error) => {
+          setImportResult(null);
+          setImportError(errorMessage(error, 'The file could not be imported. Please try again.'));
+        },
       },
-      onError: (error) => {
-        setImportResult(null);
-        setImportError(errorMessage(error, 'The file could not be imported. Please try again.'));
-      },
-    });
+    );
   }, [runImport]);
 
   const dismissImport = useCallback(() => {
@@ -150,12 +175,16 @@ export function VendorWorkspaceProvider({ children }: { children: ReactNode }) {
       setQueueSearch,
       queueAssociation,
       setQueueAssociation,
+      queueStatus,
+      setQueueStatus,
       preview,
       showVendor,
       showDraft,
       canImport: SPREADSHEET_IMPORT_SUPPORTED,
       importFile,
       isImporting,
+      importProgress: isImporting ? importProgress : null,
+      importLabel: importLoadingLabel(isImporting ? importProgress : null),
       importResult,
       importError,
       dismissImport,
@@ -170,11 +199,13 @@ export function VendorWorkspaceProvider({ children }: { children: ReactNode }) {
       setAllSelected,
       queueSearch,
       queueAssociation,
+      queueStatus,
       preview,
       showVendor,
       showDraft,
       importFile,
       isImporting,
+      importProgress,
       importResult,
       importError,
       dismissImport,

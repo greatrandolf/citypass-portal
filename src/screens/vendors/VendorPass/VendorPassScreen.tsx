@@ -20,13 +20,19 @@ import { toIdCardData, useVendorWorkspace } from '@/hooks/use-vendor-workspace';
 import { useVendorQuery } from '@/hooks/use-vendors';
 import type { Vendor } from '@/services';
 import { ageOn, formatDisplayDate, formatDisplayTimestamp } from '@/utils/dates';
-import { EXPIRY_STATUS_LABEL, getExpiryStatus, type ExpiryStatus } from '@/utils/expiry';
+import { getExpiryStatus } from '@/utils/expiry';
+import { CARD_STATUS_LABEL, cardStatus, isPendingCi, type CardStatus } from '@/utils/vendor-display-status';
 import { QR_PLACEHOLDER_TEXT } from '@/utils/id-card-html';
 import { vendorQrPayload } from '@/utils/vendor-link';
 
 import { styles } from './styles';
 
-const STATUS_VARIANT: Record<ExpiryStatus, BadgeVariant> = { active: 'success', 'expiring-soon': 'warning', expired: 'error' };
+const STATUS_VARIANT: Record<CardStatus, BadgeVariant> = {
+  active: 'success',
+  'pending-ci': 'warning',
+  'expiring-soon': 'warning',
+  expired: 'error',
+};
 
 /** Pass QR size; at least 200 px so it scans from a phone at arm's length. */
 export const PASS_QR_SIZE = 220;
@@ -97,7 +103,8 @@ export function VendorPassScreen() {
       </Card>
     );
   } else {
-    const status = getExpiryStatus(vendor.expiryDate, new Date());
+    // ci-pending-status: Active only once verified on site; a deactivated vendor is never Pending CI (D2).
+    const status = cardStatus(getExpiryStatus(vendor.expiryDate, new Date(), vendor.issuedAt), !isPendingCi(vendor));
     const cardData = toIdCardData(vendor);
     // Front and back: side by side when the column fits both, otherwise the back below the front.
     const card = (
@@ -137,7 +144,7 @@ export function VendorPassScreen() {
         </View>
         <View style={styles.details}>
           <Detail label="Status">
-            {status ? <Badge variant={STATUS_VARIANT[status]} label={EXPIRY_STATUS_LABEL[status]} /> : null}
+            {status ? <Badge variant={STATUS_VARIANT[status]} label={CARD_STATUS_LABEL[status]} testID="pass-status" /> : null}
           </Detail>
           <Detail label="Association" value={vendor.associationName || vendor.associationCode || NOT_RECORDED} />
           <Detail label="Type of business" value={vendor.businessType || NOT_RECORDED} />

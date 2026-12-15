@@ -10,6 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { Vendor } from '@/services';
 import { formatDisplayDate } from '@/utils/dates';
 import { EXPIRY_INLINE_LABEL, type ExpiryStatus } from '@/utils/expiry';
+import { isPendingCi } from '@/utils/vendor-display-status';
 
 import { styles } from './styles';
 
@@ -29,6 +30,16 @@ export type BatchQueueRowProps = {
   editDisabled?: boolean;
   /** Rendered under the row while `expanded`. */
   editor?: ReactNode;
+  /**
+   * Asks to deactivate the vendor (the screen confirms first). The Deactivate button shows only
+   * while the row is checked and the vendor is active, in place of the Edit toggle (AC11).
+   */
+  onDeactivate?: (id: string) => void;
+  /**
+   * Asks to restore a deactivated vendor (the screen confirms first). Amendment E: a deactivated
+   * row has no Edit toggle; while it is checked, the Restore button takes the toggle's place.
+   */
+  onRestore?: (id: string) => void;
   /**
    * Web only (Amendment C): while `expanded`, the summary row is `position: sticky` at this `top`
    * (the sticky queue header's height), inside its own summary + editor block. Undefined = never sticky.
@@ -77,6 +88,15 @@ function expiryColor(status: ExpiryStatus | null, t: ColorPalette): string {
   return t.onSurfaceVariant;
 }
 
+/** Shown in a deactivated vendor's name block, so the state is not told by colour alone (AC3). */
+export const DEACTIVATED_LABEL = 'Deactivated';
+
+/**
+ * ci-pending-status D9: shown in the name block of every vendor whose location is not verified on
+ * site yet (including expiring and expired ones, so it agrees with the Pending CI filter).
+ */
+export const PENDING_CI_LABEL = 'Pending CI';
+
 /** Association code and type of business, shown under the name: "ABC · DRY GOODS". */
 export function vendorSubtitle(vendor: Pick<Vendor, 'associationCode' | 'businessType'>): string {
   return [vendor.associationCode, vendor.businessType].filter((part) => part.trim()).join(' · ');
@@ -96,12 +116,18 @@ function BatchQueueRowBase({
   editDisabled = false,
   editor,
   stickyTop,
+  onDeactivate,
+  onRestore,
 }: BatchQueueRowProps) {
   const t = useTheme();
+  const deactivated = vendor.status === 'revoked';
+  // Deactivated rows (AC3): onDeactivatedRow text and icons on the deactivated red.
+  const fg = deactivated ? t.onDeactivatedRow : t.onSurface;
+  const fgMuted = deactivated ? t.onDeactivatedRow : t.onSurfaceVariant;
   const hasPhoto = !!vendor.photoUri;
   const expiryText = formatDisplayDate(vendor.expiryDate) ?? vendor.expiryDate;
   const inlineLabel = status && status !== 'active' ? EXPIRY_INLINE_LABEL[status] : null;
-  const color = expiryColor(status, t);
+  const color = deactivated ? t.onDeactivatedRow : expiryColor(status, t);
   const blockRef = useScrollIntoViewOnExpand(expanded, stickyTop);
 
   const photo = hasPhoto ? (
@@ -109,44 +135,59 @@ function BatchQueueRowBase({
       source={{ uri: vendor.photoUri ?? undefined }}
       contentFit="cover"
       accessibilityLabel={`Photo of ${vendor.fullName}`}
-      style={[styles.thumb, { borderColor: t.outlineVariant }]}
+      style={[styles.thumb, { borderColor: deactivated ? t.onDeactivatedRow : t.outlineVariant }]}
     />
   ) : (
-    <View style={[styles.thumb, styles.thumbEmpty, { borderColor: t.outlineVariant, backgroundColor: t.surfaceContainer }]}>
-      <Icon name="person" size={20} color={t.onSurfaceVariant} />
+    <View
+      style={[
+        styles.thumb,
+        styles.thumbEmpty,
+        deactivated
+          ? { borderColor: t.onDeactivatedRow, backgroundColor: t.deactivatedRowPressed }
+          : { borderColor: t.outlineVariant, backgroundColor: t.surfaceContainer },
+      ]}>
+      <Icon name="person" size={20} color={fgMuted} />
     </View>
   );
 
   const nameBlock = (
     <View style={styles.vendorText}>
-      <Text style={[Typography.bodyMd, { color: t.onSurface }]} numberOfLines={compact ? 2 : 1}>
+      {/* The full name wraps; it is never truncated (AC1). */}
+      <Text style={[Typography.bodyMd, { color: fg }]} testID={`queue-name-${vendor.id}`}>
         {vendor.fullName}
       </Text>
-      <Text style={[Typography.labelSm, { color: t.onSurfaceVariant }]} numberOfLines={1}>
+      <Text style={[Typography.labelSm, { color: fgMuted }]} numberOfLines={1}>
         {vendorSubtitle(vendor)}
       </Text>
-      {hasPhoto ? null : <Text style={[Typography.labelSm, { color: t.error }]}>No photo</Text>}
+      {deactivated ? (
+        <View style={styles.deactivatedLabel} testID={`deactivated-label-${vendor.id}`}>
+          <Icon name="block" size={14} color={t.onDeactivatedRow} />
+          <Text style={[Typography.labelMd, { color: t.onDeactivatedRow }]}>{DEACTIVATED_LABEL}</Text>
+        </View>
+      ) : null}
+      {isPendingCi(vendor) ? (
+        <View style={styles.deactivatedLabel}>
+          <Text style={[Typography.labelMd, { color: t.warning }]} testID={`pending-ci-label-${vendor.id}`}>
+            {PENDING_CI_LABEL}
+          </Text>
+        </View>
+      ) : null}
+      {hasPhoto ? null : <Text style={[Typography.labelSm, { color: deactivated ? t.onDeactivatedRow : t.error }]}>No photo</Text>}
     </View>
-  );
-
-  const idBlock = (
-    <>
-      <Icon name="qr" size={18} color={t.primary} />
-      <Text style={[Typography.monoMd, { color: t.primary, fontVariant: ['tabular-nums'] }]} numberOfLines={1}>
-        {vendor.id}
-      </Text>
-    </>
   );
 
   const expiryBlock = (
     <View>
-      <Text style={[Typography.bodyMd, { color, fontVariant: ['tabular-nums'] }]}>{expiryText}</Text>
+      <Text style={[Typography.bodyMd, { color, fontVariant: ['tabular-nums'] }]} numberOfLines={1}>{expiryText}</Text>
       {inlineLabel ? <Text style={[Typography.labelSm, { color }]}>{inlineLabel}</Text> : null}
     </View>
   );
 
   // Previewing is a row press (or Edit, which also previews); photos are added in the row editor.
-  const actions = (
+  const showDeactivate = selected && !deactivated && !!onDeactivate;
+  const showRestore = selected && deactivated && !!onRestore;
+  // Amendment E: a deactivated vendor is restored before it can be edited, so it has no Edit toggle.
+  const editToggle = deactivated ? null : (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Edit ${vendor.fullName}`}
@@ -166,20 +207,61 @@ function BatchQueueRowBase({
       <Icon name="expand-more" size={20} color={t.primary} style={expanded && styles.chevronOpen} />
     </Pressable>
   );
+  // Danger style: the theme's error colours; icon only (Amendment D), named by its accessibility label.
+  const deactivateButton = showDeactivate ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Deactivate ${vendor.fullName}`}
+      hitSlop={6}
+      testID={`deactivate-${vendor.id}`}
+      onPress={() => onDeactivate?.(vendor.id)}
+      style={({ pressed }) => [styles.dangerButton, { backgroundColor: t.error, opacity: pressed ? 0.85 : 1 }]}>
+      <Icon name="person-off" size={18} color={t.onError} />
+    </Pressable>
+  ) : null;
+  // Restore (Amendment E): the tonal Button's orange (secondaryContainer, icon onSecondaryContainer,
+  // the old editor "Restore vendor" colours), icon only, the size of the Edit toggle.
+  const restoreButton = showRestore ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Restore ${vendor.fullName}`}
+      hitSlop={6}
+      testID={`restore-${vendor.id}`}
+      // Preview first, so a keyboard user sees the card being restored (WCAG 2.1.1).
+      onPress={() => {
+        onPreview(vendor.id);
+        onRestore?.(vendor.id);
+      }}
+      style={({ pressed }) => [styles.restoreButton, { backgroundColor: t.secondaryContainer, opacity: pressed ? 0.85 : 1 }]}>
+      <Icon name="person-check" size={18} color={t.onSecondaryContainer} />
+    </Pressable>
+  ) : null;
+  // AC11: a checked active row shows Deactivate in place of the Edit toggle. AC15: a checked
+  // deactivated row shows Restore; an unchecked deactivated row shows no action.
+  const actions = deactivated ? restoreButton : (deactivateButton ?? editToggle);
 
   // A stuck row covers the editor as it scrolls under it, so it needs an opaque background.
   const pinned = expanded && stickyTop !== undefined;
-  const restBg = pinned ? t.surfaceContainerLowest : 'transparent';
+  const restBg = deactivated ? t.deactivatedRow : pinned ? t.surfaceContainerLowest : 'transparent';
+  const activeBg = deactivated ? t.deactivatedRowPressed : t.surfaceContainerLow;
+  // A deactivated row has no Edit toggle, so checking it previews it for keyboard users (WCAG 2.1.1).
+  const onCheck = (next: boolean) => {
+    onToggle(vendor.id, next);
+    if (next && deactivated) onPreview(vendor.id);
+  };
   const rowStyle = ({ pressed }: { pressed: boolean }) => [
     compact ? styles.card : styles.row,
-    { backgroundColor: previewed || pressed ? t.surfaceContainerLow : restBg },
-    previewed && { boxShadow: `inset 3px 0 0 ${t.primary}` },
+    // Deactivated rows keep their red when previewed (the bar marks it); only a press deepens it.
+    { backgroundColor: pressed || (previewed && !deactivated) ? activeBg : restBg },
+    // A dark red bar on deactivated rows, so the previewed state stays visible there.
+    previewed && { boxShadow: `inset ${deactivated ? 4 : 3}px 0 0 ${deactivated ? t.onDeactivatedRow : t.primary}` },
     pinned && [styles.rowStickyWeb, styles.rowPinned, { top: stickyTop, borderBottomColor: t.outlineVariant }],
   ];
 
   return (
     <View ref={blockRef} testID={`editor-block-${vendor.id}`} style={divider && [styles.rowDivider, { borderTopColor: t.outlineVariant }]}>
-    {/* The row is pressable for pointer users; the Edit toggle (which also previews) is the accessible equivalent. */}
+    {/* The row is pressable for pointer users. The keyboard equivalent is the Edit toggle (which also previews) on an
+        active row; on a deactivated row (no Edit toggle), checking its checkbox or pressing Restore previews it. */}
     <Pressable
       testID={`queue-row-${vendor.id}`}
       accessible={false}
@@ -190,18 +272,14 @@ function BatchQueueRowBase({
       {compact ? (
         <>
           <View style={styles.cardTop}>
-            <Checkbox checked={selected} label={`Select ${vendor.fullName}`} onChange={(next) => onToggle(vendor.id, next)} />
+            <Checkbox checked={selected} label={`Select ${vendor.fullName}`} onChange={onCheck} />
             {photo}
             {nameBlock}
             <View style={styles.cardActions}>{actions}</View>
           </View>
           <View style={styles.cardMeta}>
             <View style={styles.metaItem}>
-              <Text style={[Typography.labelSm, { color: t.onSurfaceVariant }]}>ID & QR</Text>
-              <View style={styles.titleRow}>{idBlock}</View>
-            </View>
-            <View style={styles.metaItem}>
-              <Text style={[Typography.labelSm, { color: t.onSurfaceVariant }]}>Expiry</Text>
+              <Text style={[Typography.labelSm, { color: fgMuted }]}>Expiry</Text>
               {expiryBlock}
             </View>
           </View>
@@ -209,13 +287,12 @@ function BatchQueueRowBase({
       ) : (
         <>
           <View style={styles.colCheck}>
-            <Checkbox checked={selected} label={`Select ${vendor.fullName}`} onChange={(next) => onToggle(vendor.id, next)} />
+            <Checkbox checked={selected} label={`Select ${vendor.fullName}`} onChange={onCheck} />
           </View>
           <View style={styles.colVendor}>
             {photo}
             {nameBlock}
           </View>
-          <View style={styles.colId}>{idBlock}</View>
           <View style={styles.colExpiry}>{expiryBlock}</View>
           <View style={styles.colAction}>{actions}</View>
         </>

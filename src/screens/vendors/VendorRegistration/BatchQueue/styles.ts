@@ -1,6 +1,35 @@
 import { StyleSheet, type ViewStyle } from 'react-native';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius, Shadows, Spacing } from '@/constants/theme';
+
+/** Preferred width of the vendor status menu (Amendment F). */
+export const STATUS_MENU_WIDTH = 220;
+
+/**
+ * Web only: the status menu's hover area hangs flush under the "Vendor" header (no dead gap; its top
+ * padding is the transparent visual gap), over the rows. Inline, not a Modal, so the mouse can move
+ * into it without leaving the hover area. The sticky header's stacking context keeps it above the rows.
+ */
+const statusHoverAreaWeb = {
+  position: 'absolute',
+  top: '100%',
+  left: 0,
+  width: STATUS_MENU_WIDTH,
+  paddingTop: Spacing.xs,
+  zIndex: 10,
+} as unknown as ViewStyle;
+
+/** Web only: invisible bridge under the header text, as wide as the menu, for diagonal moves. */
+const statusBridgeWeb = {
+  position: 'absolute',
+  top: 0,
+  bottom: 0,
+  left: 0,
+  width: STATUS_MENU_WIDTH,
+  zIndex: 0,
+} as unknown as ViewStyle;
+
+const statusPanelShadowWeb = { boxShadow: Shadows.card } as unknown as ViewStyle;
 
 /**
  * Web-only CSS (react-native-web passes it through): pins the queue header to the top of the page's
@@ -46,15 +75,22 @@ export const styles = StyleSheet.create({
   /** Separates a pinned (expanded) row from the form scrolling under it. */
   rowPinned: { borderBottomWidth: 1 },
   colCheck: { width: 44 },
-  colVendor: { flex: 2.2, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: Spacing.xs },
-  colId: { flex: 1.8, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: Spacing.xs },
-  colExpiry: { flex: 1.3, minWidth: 0, paddingHorizontal: Spacing.xs },
-  colAction: { flexShrink: 0, flexDirection: 'row', justifyContent: 'flex-end', gap: 6, paddingLeft: Spacing.xs },
+  /** Takes the former ID & QR column's width too, so full names have room (they wrap, never truncate). */
+  colVendor: { flex: 4, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: Spacing.xs },
+  colExpiry: { flex: 1.3, minWidth: 124, flexShrink: 0, paddingHorizontal: Spacing.xs },
+  /** Fixed 48 px (header and rows alike): fits the 32 px icon-only Deactivate or Restore, or the Edit toggle (Amendments D, E). */
+  colAction: { width: 48, flexShrink: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, paddingLeft: Spacing.xs },
   headLabel: { paddingVertical: Spacing.smd },
   thumb: { width: 36, height: 36, borderRadius: Radius.sm, borderWidth: 1 },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   editToggle: { width: 32, height: 32, borderRadius: Radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
+  /** Deactivate (danger): an icon-only square the size of the Edit toggle, shown in its place (Amendment D). */
+  dangerButton: { width: 32, height: 32, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  /** Restore (tonal orange): an icon-only square the size of the Edit toggle, on checked deactivated rows (Amendment E). */
+  restoreButton: { width: 32, height: 32, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  /** "Deactivated" with its icon, in a deactivated vendor's name block. */
+  deactivatedLabel: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xxs, marginTop: 2 },
   /** The buttons, then Search filling the rest of the line. */
   headerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
   headerButtons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
@@ -78,10 +114,34 @@ export const styles = StyleSheet.create({
   card: { padding: Spacing.smd, gap: Spacing.sm },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   cardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, paddingLeft: 44 },
-  cardActions: { flexDirection: 'row', flexWrap: 'wrap', top: Spacing.lg, gap: Spacing.sm, paddingLeft: 44 },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', top: Spacing.lg, gap: Spacing.sm, paddingLeft: 44 },
   metaItem: { gap: 2 },
   selectAllRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1 },
   state: { alignItems: 'center', justifyContent: 'center', gap: Spacing.smd, padding: Spacing.lg },
   showMore: { alignSelf: 'center' },
+  /** Status filter (Amendment F): header + its menu; the menu is positioned against this box. */
+  statusRoot: { alignSelf: 'flex-start', zIndex: 3 },
+  /** Plain header text: no border or background, only the label and a hover/focus chevron. */
+  /** zIndex 1: paints (and takes presses) above the web hover bridge. */
+  statusTrigger: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xxs, borderRadius: Radius.sm, zIndex: 1 },
+  statusChevron: { width: 16, height: 16 },
+  /** Keeps the chevron's space so the label does not shift on hover. */
+  statusChevronHidden: { opacity: 0 },
+  statusPanel: { borderWidth: 1, borderRadius: Radius.md, paddingVertical: Spacing.xs },
+  statusHoverAreaWeb,
+  statusBridgeWeb,
+  statusPanelShadowWeb,
+  statusOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    minHeight: 40,
+    paddingHorizontal: Spacing.smd,
+  },
+  statusOptionText: { flexShrink: 1 },
+  statusOptionCheck: { width: 18, height: 18 },
+  /** Compact (card) layout: the status filter on its own line above the cards. */
+  statusCompactRow: { flexDirection: 'row', alignItems: 'center', zIndex: 3 },
   noMatchActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.sm },
 });

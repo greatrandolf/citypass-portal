@@ -182,3 +182,22 @@ describe('past expiry (emulator-only testing aid)', () => {
     expect(expiryWarning({ expiryDate: '' }, today, opts)).toBeUndefined();
   });
 });
+
+/** ci-location-live-view AC16: no pin in the form; the row editor's address rules are waived. */
+describe('locked address and no pin (AC16)', () => {
+  it('toVendorDetails returns no businessLocation', () => {
+    expect(toVendorDetails(valid)).not.toHaveProperty('businessLocation');
+  });
+
+  it('lockedAddress: an empty or too-long address is not an error', () => {
+    expect(validateVendorForm({ ...valid, businessAddress: '' }, today, { lockedAddress: true })).toEqual({});
+    expect(validateVendorForm({ ...valid, businessAddress: 'x'.repeat(201) }, today, { lockedAddress: true })).toEqual({});
+  });
+
+  it('without the option the address rules are unchanged', () => {
+    expect(validateVendorForm({ ...valid, businessAddress: '' }, today)).toEqual({ businessAddress: M.businessAddressRequired });
+    expect(validateVendorForm({ ...valid, businessAddress: 'x'.repeat(201) }, today, { lockedAddress: false })).toEqual({
+      businessAddress: M.businessAddressLength,
+    });
+  });
+});

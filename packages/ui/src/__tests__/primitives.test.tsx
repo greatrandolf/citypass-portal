@@ -2,10 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { contrastRatio } from '@/utils/color-contrast';
 
 import { Badge } from '../Badge';
 import { Banner } from '../Banner';
-import { Button } from '../Button';
+import { Button, variantColors, type ButtonVariant } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { InitialsAvatar, initialsOf } from '../InitialsAvatar';
 import { QrCode } from '../QrCode';
@@ -30,6 +31,50 @@ describe('Button', () => {
   it('meets the 44 px minimum height', async () => {
     await render(<Button label="Go" />);
     expect(screen.getByRole('button', { name: 'Go' })).toHaveStyle({ minHeight: 44 });
+  });
+});
+
+describe('Button danger variant (vendor-deactivate D2)', () => {
+  it('fills with the theme error colour and an on-error label', async () => {
+    await render(<Button label="Deactivate" variant="danger" />);
+    const button = screen.getByRole('button', { name: 'Deactivate' });
+    expect(button).toHaveStyle({ backgroundColor: Colors.light.error, borderColor: Colors.light.error });
+    expect(screen.getByText('Deactivate')).toHaveStyle({ color: Colors.light.onError });
+  });
+
+  it.each(['light', 'dark'] as const)('label and icon reach 4.5:1 at rest and pressed (%s)', (scheme) => {
+    const c = variantColors('danger', Colors[scheme]);
+    for (const bg of [c.bg, c.bgPressed]) {
+      expect(contrastRatio(c.fg, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c.icon, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('uses white text in light mode', () => {
+    expect(variantColors('danger', Colors.light).fg).toBe('#FFFFFF');
+  });
+
+  it('is disabled like primary', async () => {
+    await render(<Button label="Deactivate" variant="danger" disabled />);
+    const danger = screen.getByRole('button', { name: 'Deactivate' });
+    expect(danger).toBeDisabled();
+    const dangerOpacity = StyleSheet.flatten(danger.props.style).opacity;
+    await render(<Button label="Save" disabled />);
+    expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Save' }).props.style).opacity).toBe(dangerOpacity);
+  });
+
+  it('leaves the existing variants unchanged', () => {
+    const t = Colors.light;
+    const expected: Record<Exclude<ButtonVariant, 'danger'>, ReturnType<typeof variantColors>> = {
+      primary: { bg: t.primary, bgPressed: t.primaryContainer, fg: t.onPrimary, icon: t.onPrimary, border: t.primary },
+      secondary: { bg: t.surfaceContainerLowest, bgPressed: t.surfaceContainerLow, fg: t.onSurface, icon: t.primary, border: t.outlineVariant },
+      outline: { bg: t.surfaceContainerLowest, bgPressed: t.surfaceContainerHigh, fg: t.primary, icon: t.primary, border: t.outlineVariant },
+      tonal: { bg: t.secondaryContainer, bgPressed: t.secondaryContainer, fg: t.onSecondaryContainer, icon: t.onSecondaryContainer, border: t.secondaryContainer },
+      text: { bg: 'transparent', bgPressed: t.surfaceContainerHigh, fg: t.onSurfaceVariant, icon: t.onSurfaceVariant, border: 'transparent' },
+    };
+    for (const [variant, colors] of Object.entries(expected)) {
+      expect(variantColors(variant as ButtonVariant, t)).toEqual(colors);
+    }
   });
 });
 

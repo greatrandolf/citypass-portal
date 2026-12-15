@@ -8,7 +8,16 @@ import { useTheme } from '@/hooks/use-theme';
 import type { AccountRole, ModuleRole } from '@/services';
 import type { AccountScope } from '@/utils/account-scope';
 import { ACCOUNT_ROLES } from '@/services/auth';
-import { expandRoles, roleTreeState, sortRoles, toggleRole, toggleVendorParent, VENDOR_ROLES } from '@/utils/roles';
+import {
+  expandRoles,
+  isRoleVisible,
+  roleTreeState,
+  sortRoles,
+  toggleRole,
+  toggleVendorParent,
+  VENDOR_ROLES,
+  visibleChecklistModules,
+} from '@/utils/roles';
 
 import { styles } from './styles';
 
@@ -16,9 +25,10 @@ export const SUPER_ADMIN_CAPTION = 'Super Admins have every module and can manag
 export const ADMIN_SUPER_ONLY_HINT = 'Only a Super Admin can grant Admin';
 export const OUT_OF_ACCESS_HINT = 'Not in your access';
 export const OWN_TIERS_HINT = "You can't change your own administration access.";
+export const NO_VISIBLE_MODULES_HINT = 'You have no visible modules to assign.';
 
 export type RoleChecklistProps = {
-  /** The account's full role set (all six for a Super Admin). */
+  /** The account's full role set (every role for a Super Admin). */
   value: readonly AccountRole[];
   onChange: (roles: AccountRole[]) => void;
   /** The viewer's scope: what it may tick. */
@@ -32,7 +42,10 @@ export type RoleChecklistProps = {
 /**
  * The role tree:
  *   Administration → Super Admin (Super Admin viewers only), Admin
- *   Vendor Management (tri-state parent of Inspector and Officer), Street Sweepers, CCTO Personnel
+ *   Vendor Management (tri-state parent of Inspector, Credit Investigation Location and Officer),
+ *   Street Sweepers, CCTO Personnel
+ * Street Sweepers and CCTO Personnel are listed only while their module is on (`@/constants/modules`);
+ * a hidden role the account already has stays in `value` and is saved unchanged.
  * Ticking Super Admin checks and locks every other box; unticking restores the earlier selection.
  * Boxes outside the viewer's scope are disabled with a hint. The server re-checks everything.
  */
@@ -45,6 +58,8 @@ export function RoleChecklist({ value, onChange, scope, lockTiers, error, disabl
   const has = (role: AccountRole) => value.includes(role);
   const moduleEnabled = (role: ModuleRole) => isSuperViewer || scope.modules.includes(role);
   const enabledVendor = VENDOR_ROLES.filter(moduleEnabled);
+  // A scoped Admin whose modules are all hidden (e.g. a street sweeper Admin) can tick nothing.
+  const noVisibleModules = !isSuperViewer && !visibleChecklistModules().some(moduleEnabled);
 
   const set = (role: AccountRole) => (checked: boolean) => onChange(toggleRole(value, role, checked));
   const setSuper = (checked: boolean) => {
@@ -111,6 +126,14 @@ export function RoleChecklist({ value, onChange, scope, lockTiers, error, disabl
           testID="role-inspector"
         />
         <Row
+          label="Credit Investigation Location"
+          checked={has('ciLocation')}
+          onChange={set('ciLocation')}
+          disabled={disabled || lockedBySuper || !moduleEnabled('ciLocation')}
+          hint={moduleHint('ciLocation')}
+          testID="role-ci-location"
+        />
+        <Row
           label="Officer"
           checked={has('officer')}
           onChange={set('officer')}
@@ -119,22 +142,27 @@ export function RoleChecklist({ value, onChange, scope, lockTiers, error, disabl
           testID="role-officer"
         />
       </View>
-      <Row
-        label="Street Sweepers"
-        checked={has('streetSweeper')}
-        onChange={set('streetSweeper')}
-        disabled={disabled || lockedBySuper || !moduleEnabled('streetSweeper')}
-        hint={moduleHint('streetSweeper')}
-        testID="role-street-sweeper"
-      />
-      <Row
-        label="CCTO Personnel"
-        checked={has('ccto')}
-        onChange={set('ccto')}
-        disabled={disabled || lockedBySuper || !moduleEnabled('ccto')}
-        hint={moduleHint('ccto')}
-        testID="role-ccto"
-      />
+      {isRoleVisible('streetSweeper') ? (
+        <Row
+          label="Street Sweepers"
+          checked={has('streetSweeper')}
+          onChange={set('streetSweeper')}
+          disabled={disabled || lockedBySuper || !moduleEnabled('streetSweeper')}
+          hint={moduleHint('streetSweeper')}
+          testID="role-street-sweeper"
+        />
+      ) : null}
+      {isRoleVisible('ccto') ? (
+        <Row
+          label="CCTO Personnel"
+          checked={has('ccto')}
+          onChange={set('ccto')}
+          disabled={disabled || lockedBySuper || !moduleEnabled('ccto')}
+          hint={moduleHint('ccto')}
+          testID="role-ccto"
+        />
+      ) : null}
+      {noVisibleModules ? <Hint text={NO_VISIBLE_MODULES_HINT} testID="role-no-visible-modules-hint" /> : null}
       {error ? (
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[Typography.labelMd, { color: theme.error }]} testID="roles-error">
           {error}

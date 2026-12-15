@@ -24,9 +24,11 @@ import {
 } from '@/utils/association-filter';
 import { getExpiryStatus } from '@/utils/expiry';
 import { matchesWords, tokenizeQuery, vendorSearchText } from '@/utils/vendor-search';
+import { ALL_STATUSES, matchesStatus, type VendorStatusFilter } from '@/utils/vendor-status-filter';
 
 import { BatchQueueRow } from './BatchQueueRow';
 import { styles } from './styles';
+import { VendorStatusMenu } from './VendorStatusMenu';
 
 export const QUEUE_PAGE_SIZE = 50;
 
@@ -41,12 +43,23 @@ export const SEARCH_DEBOUNCE_MS = 120;
 /** Accessible name of the association filter dropdown. */
 export const ASSOCIATION_FILTER_LABEL = 'Filter by association';
 
-/** The no-match message; names the association when one other than ALL is selected. */
-export function noMatchText(query: string, tab?: Pick<AssociationTab, 'value' | 'label'>): string {
-  const q = `\u201c${query.trim()}\u201d`;
-  if (!tab || tab.value === ALL_ASSOCIATIONS) return `No vendors match ${q}.`;
-  if (tab.value === NO_ASSOCIATION) return `No vendors without an association match ${q}.`;
-  return `No ${tab.label} vendors match ${q}.`;
+/**
+ * The no-match message; names the association when one other than ALL is selected, and the status
+ * ("active" / "deactivated") when the status filter is set (Amendment F). Without a search it reads
+ * e.g. "No deactivated vendors."
+ */
+export function noMatchText(
+  query: string,
+  tab?: Pick<AssociationTab, 'value' | 'label'>,
+  status: VendorStatusFilter = ALL_STATUSES,
+): string {
+  const trimmed = query.trim();
+  const tail = trimmed ? ` match \u201c${trimmed}\u201d.` : '.';
+  const state =
+    status === 'active' ? 'active ' : status === 'pending-ci' ? 'pending CI ' : status === 'deactivated' ? 'deactivated ' : '';
+  if (!tab || tab.value === ALL_ASSOCIATIONS) return `No ${state}vendors${tail}`;
+  if (tab.value === NO_ASSOCIATION) return `No ${state}vendors without an association${tail}`;
+  return `No ${state}${tab.label} vendors${tail}`;
 }
 
 /**
@@ -55,6 +68,16 @@ export function noMatchText(query: string, tab?: Pick<AssociationTab, 'value' | 
  */
 export function hiddenSelectedText(count: number, reason: 'search' | 'filters' = 'search'): string {
   return `${count} selected ${count === 1 ? 'vendor' : 'vendors'} hidden by the ${reason} won't be printed.`;
+}
+
+/**
+ * Note under the header buttons while selected vendors the queue shows are deactivated: Print
+ * Selected and Export Print Batch skip them (AC7).
+ */
+export function deactivatedSkippedText(count: number): string {
+  return count === 1
+    ? "1 selected vendor is deactivated and won't be printed."
+    : `${count} selected vendors are deactivated and won't be printed.`;
 }
 
 export type BatchQueueProps = {
@@ -84,6 +107,11 @@ export type BatchQueueProps = {
    * same reason as `onSearchChange`. Reset to ALL when the queue unmounts.
    */
   onAssociationChange?: (association: string) => void;
+  /**
+   * Reports the status filter chosen in the "Vendor" column header (Amendment F), for the same reason
+   * as `onSearchChange`. Reset to all when the queue unmounts.
+   */
+  onStatusChange?: (status: VendorStatusFilter) => void;
   isPrinting: boolean;
   windowWidth: number;
   /** Opens the "Add vendor" dialog. */
@@ -94,6 +122,10 @@ export type BatchQueueProps = {
   savingIds?: ReadonlySet<string>;
   onToggleEdit: (id: string) => void;
   renderEditor: (vendor: Vendor) => ReactNode;
+  /** Asks to deactivate a checked, active vendor (the screen confirms first). */
+  onDeactivate?: (id: string) => void;
+  /** Asks to restore a checked, deactivated vendor (the screen confirms first). */
+  onRestore?: (id: string) => void;
 };
 
 export function BatchQueue({
@@ -113,6 +145,7 @@ export function BatchQueue({
   onPrintSelected,
   onSearchChange,
   onAssociationChange,
+  onStatusChange,
   isPrinting,
   windowWidth,
   onAdd,
@@ -120,6 +153,8 @@ export function BatchQueue({
   savingIds,
   onToggleEdit,
   renderEditor,
+  onDeactivate,
+  onRestore,
 }: BatchQueueProps) {
   const t = useTheme();
   const [visible, setVisible] = useState(QUEUE_PAGE_SIZE);
@@ -142,11 +177,18 @@ export function BatchQueue({
   }, [onAssociationChange]);
   const [association, setAssociation] = useState<string>(ALL_ASSOCIATIONS);
 
+  const onStatusChangeRef = useRef(onStatusChange);
+  useEffect(() => {
+    onStatusChangeRef.current = onStatusChange;
+  }, [onStatusChange]);
+  const [status, setStatus] = useState<VendorStatusFilter>(ALL_STATUSES);
+
   useEffect(
     () => () => {
       if (debounce.current) clearTimeout(debounce.current);
       onSearchChangeRef.current?.('');
       onAssociationChangeRef.current?.(ALL_ASSOCIATIONS);
+      onStatusChangeRef.current?.(ALL_STATUSES);
     },
     [],
   );
@@ -195,20 +237,29 @@ export function BatchQueue({
     setVisible(QUEUE_PAGE_SIZE);
   }, []);
 
+  const onChangeStatus = useCallback((next: VendorStatusFilter) => {
+    setStatus(next);
+    onStatusChangeRef.current?.(next);
+    setVisible(QUEUE_PAGE_SIZE);
+  }, []);
+
   const searchIndex = useMemo(() => list.map((v) => [v, vendorSearchText(v)] as const), [list]);
   const words = useMemo(() => tokenizeQuery(appliedQuery), [appliedQuery]);
   const searching = words.length > 0;
   const tabFiltering = activeAssociation !== ALL_ASSOCIATIONS;
-  const filtering = searching || tabFiltering;
-  // Tab AND search. Filtering keeps the list's (newest-first) order.
+  const statusFiltering = status !== ALL_STATUSES;
+  const filtering = searching || tabFiltering || statusFiltering;
+  // Tab AND status AND search. Filtering keeps the list's (newest-first) order.
   const filtered = useMemo(
     () =>
       filtering
         ? searchIndex
-            .filter(([v, text]) => matchesAssociation(v, activeAssociation) && matchesWords(text, words))
+            .filter(
+              ([v, text]) => matchesAssociation(v, activeAssociation) && matchesStatus(v, status) && matchesWords(text, words),
+            )
             .map(([v]) => v)
         : list,
-    [filtering, searchIndex, activeAssociation, words, list],
+    [filtering, searchIndex, activeAssociation, status, words, list],
   );
   const filterOptions = useMemo(() => {
     const byValue = new Map(tabs.map((tab) => [tab.value, tab] as const));
@@ -227,7 +278,7 @@ export function BatchQueue({
     };
   }, [tabs]);
   const showFilter = !isLoading && !error && list.length > 0;
-  const hiddenReason = tabFiltering ? 'filters' : 'search';
+  const hiddenReason = tabFiltering || statusFiltering ? 'filters' : 'search';
 
   // Select all acts on the visible (filtered) rows. Print Selected counts (and prints) only the
   // selected vendors the tab and search show; selections they hide are kept but not printed (Amendment A).
@@ -235,14 +286,18 @@ export function BatchQueue({
   const visibleSelected = ids.filter((id) => selectedIds.has(id)).length;
   const selectedCount = list.filter((v) => selectedIds.has(v.id)).length;
   const hiddenSelected = selectedCount - visibleSelected;
-  const printCount = visibleSelected;
+  // Deactivated vendors are never printed (AC7): the count and the print skip them, with a note.
+  const skippedDeactivated = filtered.filter((v) => v.status === 'revoked' && selectedIds.has(v.id)).length;
+  const printCount = visibleSelected - skippedDeactivated;
   const allState: CheckboxValue = visibleSelected === 0 ? false : visibleSelected === ids.length ? true : 'mixed';
   const compact = windowWidth < Breakpoints.formTwoCol || (cardWidth !== null && cardWidth < TABLE_MIN_WIDTH);
   const today = new Date();
   const shown = filtered.slice(0, visible);
   const showRows = !isLoading && !error && list.length > 0 && filtered.length > 0;
-  // The column header row is part of the sticky header (table layout only).
-  const showHead = showRows && !compact;
+  // The column header row is part of the sticky header (table layout only). It stays while a filter
+  // or search matches nothing, so the status filter in it can be changed back (Amendment F).
+  const showHead = showFilter && !compact;
+  const statusMenu = <VendorStatusMenu value={status} onChange={onChangeStatus} testID="vendor-status-filter" />;
 
   const onLayout = (e: LayoutChangeEvent) => setCardWidth(e.nativeEvent.layout.width);
   const onHeaderLayout = (e: LayoutChangeEvent) => setHeaderHeight(e.nativeEvent.layout.height);
@@ -298,10 +353,21 @@ export function BatchQueue({
     body = (
       <View style={styles.state} testID="queue-no-match">
         <Text style={[Typography.titleMd, { color: t.onSurface, textAlign: 'center' }]}>
-          {noMatchText(appliedQuery, selectedTab)}
+          {noMatchText(appliedQuery, selectedTab, status)}
         </Text>
         <View style={styles.noMatchActions}>
-          <Button label="Clear search" icon="close" variant="outline" size="sm" onPress={clearQuery} testID="no-match-clear" />
+          {searching ? (
+            <Button label="Clear search" icon="close" variant="outline" size="sm" onPress={clearQuery} testID="no-match-clear" />
+          ) : null}
+          {statusFiltering ? (
+            <Button
+              label="Show All Vendors"
+              variant="outline"
+              size="sm"
+              onPress={() => onChangeStatus(ALL_STATUSES)}
+              testID="no-match-all-statuses"
+            />
+          ) : null}
           {tabFiltering ? (
             <Button
               label="Show all associations"
@@ -333,7 +399,7 @@ export function BatchQueue({
           <BatchQueueRow
             key={v.id}
             vendor={v}
-            status={getExpiryStatus(v.expiryDate, today)}
+            status={getExpiryStatus(v.expiryDate, today, v.issuedAt)}
             selected={selectedIds.has(v.id)}
             previewed={previewId === v.id}
             compact={compact}
@@ -342,6 +408,8 @@ export function BatchQueue({
             onPreview={onPreview}
             expanded={editingId === v.id}
             onToggleEdit={onToggleEdit}
+            onDeactivate={onDeactivate}
+            onRestore={onRestore}
             editDisabled={savingIds?.has(v.id) ?? false}
             editor={editingId === v.id ? renderEditor(v) : undefined}
             stickyTop={sticky ? headerHeight : undefined}
@@ -356,11 +424,11 @@ export function BatchQueue({
       testID="queue-head-row"
       style={[styles.headRow, { borderColor: t.outlineVariant, backgroundColor: t.surfaceContainerLow }]}>
       <View style={styles.colCheck}>{selectAll}</View>
-      {(['Vendor', 'ID & QR', 'Expiry'] as const).map((label, i) => (
-        <View key={label} style={[i === 0 ? styles.colVendor : i === 1 ? styles.colId : styles.colExpiry]}>
-          <Text style={[Typography.labelMd, styles.headLabel, { color: t.onSurfaceVariant }]}>{label}</Text>
-        </View>
-      ))}
+      {/* The "Vendor" header is the status filter (Amendment F): plain header text, menu on hover/press. */}
+      <View style={styles.colVendor}>{statusMenu}</View>
+      <View style={styles.colExpiry}>
+        <Text style={[Typography.labelMd, styles.headLabel, { color: t.onSurfaceVariant }]}>Expiry</Text>
+      </View>
       <View style={styles.colAction}>
         <Text style={[Typography.labelMd, styles.headLabel, { color: t.onSurfaceVariant }]}>Action</Text>
       </View>
@@ -424,7 +492,14 @@ export function BatchQueue({
             <View style={styles.headerButtons}>
               <Button
                 label={`Print Selected (${printCount})`}
-                accessibilityHint={hiddenSelected > 0 ? hiddenSelectedText(hiddenSelected, hiddenReason) : undefined}
+                accessibilityHint={
+                  [
+                    hiddenSelected > 0 ? hiddenSelectedText(hiddenSelected, hiddenReason) : null,
+                    skippedDeactivated > 0 ? deactivatedSkippedText(skippedDeactivated) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
                 variant="tonal"
                 size="sm"
                 icon="print"
@@ -449,6 +524,16 @@ export function BatchQueue({
           <Text style={[Typography.labelSm, { color: t.onSurfaceVariant }]} testID="hidden-selected">
             {hiddenSelectedText(hiddenSelected, hiddenReason)}
           </Text>
+        ) : null}
+        {skippedDeactivated > 0 ? (
+          <Text style={[Typography.labelSm, { color: t.onSurfaceVariant }]} testID="deactivated-skipped">
+            {deactivatedSkippedText(skippedDeactivated)}
+          </Text>
+        ) : null}
+        {showFilter && compact ? (
+          <View style={styles.statusCompactRow} testID="queue-status-row">
+            {statusMenu}
+          </View>
         ) : null}
         {headRow}
       </View>

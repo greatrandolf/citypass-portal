@@ -4,16 +4,17 @@
  */
 
 /**
- * Staff roles (custom claims, mirrored in `officers/{uid}.roles`). Four modules, plus two
+ * Staff roles (custom claims, mirrored in `officers/{uid}.roles`). Five modules (`ciLocation` is
+ * "Credit Investigation Location", the app's CI Location tab, appended in the backend order), plus two
  * account-administration tiers (Amendment A): `admin` (a scoped Admin, managing accounts inside its
  * own modules) and `superAdmin` (every module and every account). A Super Admin always holds every
  * role (the backend expands it), so routing needs no special case.
  */
-export type ModuleRole = 'officer' | 'inspector' | 'streetSweeper' | 'ccto';
+export type ModuleRole = 'officer' | 'inspector' | 'streetSweeper' | 'ccto' | 'ciLocation';
 export type TierRole = 'admin' | 'superAdmin';
 export type AccountRole = ModuleRole | TierRole;
 
-export const MODULE_ROLES: readonly ModuleRole[] = ['officer', 'inspector', 'streetSweeper', 'ccto'];
+export const MODULE_ROLES: readonly ModuleRole[] = ['officer', 'inspector', 'streetSweeper', 'ccto', 'ciLocation'];
 export const TIER_ROLES: readonly TierRole[] = ['admin', 'superAdmin'];
 export const ACCOUNT_ROLES: readonly AccountRole[] = [...MODULE_ROLES, ...TIER_ROLES];
 

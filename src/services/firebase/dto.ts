@@ -4,13 +4,25 @@
  */
 import type { AccountRole } from '@/services/auth';
 import type { PublicPass } from '@/services/public-pass';
+import type { InvestigationStatus, ReportDetail, ReportList, ReportPhotoVariant } from '@/services/reports';
 import type { IsoWeekday } from '@/services/sweepers';
-import type { Association, ImportRow, RowWarning, SkippedRow, VendorDetails, VendorSource, VendorStatus } from '@/services/vendors';
+import type {
+  Association,
+  ImportRow,
+  RowWarning,
+  SkippedRow,
+  VendorDetails,
+  VendorLocationPhotoVariant,
+  VendorLocationVerification,
+  VendorSource,
+  VendorStatus,
+} from '@/services/vendors';
 
 export type VendorDto = VendorDetails & {
   id: string;
   associationName: string;
   expiryDate: string;
+  businessLocation?: string | null;
   /** Storage path under `vendor-photos/{id}/`, resolved with `getDownloadURL`. */
   photoPath: string | null;
   /** ISO timestamp. */
@@ -20,6 +32,8 @@ export type VendorDto = VendorDetails & {
   status: VendorStatus;
   /** Signed pass token encoded in the ID card QR. */
   qrToken: string | null;
+  /** ci-location-verification: the on-site verification of the pin, or null (absent on older backends). */
+  locationVerification?: VendorLocationVerification | null;
 };
 
 export type ImportResultDto = {
@@ -79,6 +93,7 @@ export type AccountWithActivationDto = { account: AccountDto; activation: Activa
 
 export type CheckActivationDto = { name: string; email: string; emailMasked: string; roles: AccountRole[]; expiresAt: string };
 
+/** No `businessLocation`: `issueVendor` refuses a pin (ci-location-live-view). */
 export type IssueVendorRequest = VendorDetails & { expiryDate: string };
 
 export type ImportVendorsRequest = {
@@ -88,7 +103,8 @@ export type ImportVendorsRequest = {
 };
 
 /** `patch` holds the editable fields to change (`null` clears an optional one). */
-export type UpdateVendorRequest = { vendorId: string; patch: Partial<VendorDetails & { expiryDate: string }> };
+/** No `businessAddress` or `businessLocation`: both are locked (ci-location-live-view Q5). */
+export type UpdateVendorRequest = { vendorId: string; patch: Partial<Omit<VendorDetails, 'businessAddress'> & { expiryDate: string }> };
 
 export type SetVendorPhotoRequest = { vendorId: string; photoPath: string | null };
 
@@ -184,6 +200,10 @@ export type SubmitRouteCheckInDto = {
 };
 
 /** Callable name → request and response types. */
+/** Inspection Reports (inspector-reports-log): the backend's DTOs have the app's shapes. */
+export type ListScanReportsDto = ReportList;
+export type ScanReportDetailDto = ReportDetail;
+
 export type CallableContract = {
   issueVendor: { req: IssueVendorRequest; res: VendorDto };
   importVendors: { req: ImportVendorsRequest; res: ImportResultDto };
@@ -192,6 +212,8 @@ export type CallableContract = {
   peekNextVendorId: { req: void; res: { id: string | null } };
   regenerateVendorQr: { req: { vendorId: string }; res: VendorDto };
   updateVendor: { req: UpdateVendorRequest; res: VendorDto };
+  setVendorStatus: { req: { vendorId: string; active: boolean }; res: VendorDto };
+  getVendorLocationPhoto: { req: { vendorId: string; variant: VendorLocationPhotoVariant }; res: { photo: string | null } };
   verifyPass: { req: { token: string }; res: VerifyPassDto };
   getPublicPass: { req: { token: string }; res: PublicPassDto };
   listAccounts: { req: void; res: { accounts: AccountDto[] } };
@@ -215,6 +237,10 @@ export type CallableContract = {
   };
   endSweeperAssignment: { req: { assignmentId: string }; res: SweeperAssignmentDto };
   submitRouteCheckIn: { req: SubmitRouteCheckInRequest; res: SubmitRouteCheckInDto };
+  listScanReports: { req: { from: string; to: string }; res: ListScanReportsDto };
+  getScanReport: { req: { scanId: string }; res: ScanReportDetailDto };
+  getScanReportPhoto: { req: { scanId: string; variant: ReportPhotoVariant }; res: { photo: string | null } };
+  updateScanReport: { req: { scanId: string; status?: InvestigationStatus; note?: string }; res: ScanReportDetailDto };
 };
 
 export type CallableName = keyof CallableContract;

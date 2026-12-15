@@ -12,6 +12,11 @@ import { TEST_STAFF, type FakeAuthService, type FakeSweeperService } from '../..
 import { deactivateMessage } from '../CleanersScreen';
 import { assignmentSummary, cleanerAssignments, NO_ASSIGNMENT_TEXT } from '../cleaner-summary';
 
+// The Street Sweepers module is hidden by default (`@/constants/modules`); this suite tests it switched on.
+jest.mock('@/constants/modules', () => ({
+  MODULE_ENABLED: { officer: true, inspector: true, streetSweeper: true, ccto: true },
+}));
+
 jest.mock('@packages/responsive', () => {
   const actual = jest.requireActual('@packages/responsive');
   return { ...actual, useBreakpoint: () => actual.getBreakpoints(1440) };

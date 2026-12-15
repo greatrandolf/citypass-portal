@@ -43,6 +43,17 @@ export type Vendor = {
   /** `YYYY-MM-DD` */
   expiryDate: string;
   /**
+   * Business map pin "lat,lng" (6 decimals); null or absent = none. Never printed. Set only with CI
+   * Location in the inspector app (ci-location-live-view): the portal shows it and never sends it.
+   */
+  businessLocation?: string | null;
+  /**
+   * ci-location-verification: an inspector verified the pin on site (CityPass Verifier's CI
+   * Location tab). Null or absent with a pin = the pin was set in the portal (before
+   * ci-location-live-view; the portal can no longer set one). Never the verifier's uid or the photo path.
+   */
+  locationVerification?: VendorLocationVerification | null;
+  /**
    * Displayable photo: a Storage download URL or a `data:` URI (fresh picks).
    * Print converts it to a `data:` URI at print time.
    */
@@ -59,6 +70,20 @@ export type Vendor = {
    */
   qrToken: string | null;
 };
+
+/** An on-site verification of a vendor's pin, as officers see it. */
+export type VendorLocationVerification = {
+  byName: string;
+  /** ISO timestamp. */
+  at: string;
+  /** GPS accuracy radius of the fix, metres. */
+  accuracyM: number;
+  /** A storefront photo is stored (read it with `locationPhoto`). */
+  hasPhoto: boolean;
+};
+
+/** `thumb` (≤ 240 px) or `full` (≤ 1600 px). */
+export type VendorLocationPhotoVariant = 'thumb' | 'full';
 
 /** `create` result: the issued vendor, plus a warning when the photo could not be attached. */
 export type IssuedVendor = Vendor & { photoWarning?: string };
@@ -81,13 +106,31 @@ export type VendorDetails = {
   emergencyContactNumber: string | null;
 };
 
+/** A new vendor. No pin: it is set with CI Location in the inspector app (ci-location-live-view). */
 export type NewVendorInput = VendorDetails & {
   expiryDate: string;
   photoUri: string | null;
 };
 
-/** Editable details of an issued vendor (`updateVendor`). Photos go through `updatePhoto`. */
-export type VendorUpdateInput = VendorDetails & { expiryDate: string };
+/**
+ * Editable details of an issued vendor (`updateVendor`). Photos go through `updatePhoto`. The business
+ * address and the pin are locked once the vendor is registered (ci-location-live-view Q5): they are
+ * never sent, so the server keeps the stored values.
+ */
+export type VendorUpdateInput = Omit<VendorDetails, 'businessAddress'> & { expiryDate: string };
+
+/**
+ * The location part of a vendor as the live location dialog sees it (`watchLocation`). No Storage
+ * path, no verifier uid.
+ */
+export type VendorLocationLive = {
+  businessAddress: string;
+  businessLocation: string | null;
+  locationVerification: VendorLocationVerification | null;
+};
+
+/** `watchLocation` snapshot metadata: `fromCache` is true until the server confirms the data. */
+export type VendorLocationMeta = { fromCache: boolean };
 
 /** Identifies a spreadsheet row: sheet name and 1-based row number in that sheet. */
 export type RowRef = { sheet: string; row: number };
@@ -130,14 +173,30 @@ export type ImportResult = {
   sourceName: string;
 };
 
-export type VendorErrorCode = 'duplicate' | 'validation' | 'sequence-exhausted' | 'not-found' | 'photo' | 'unknown';
+export type VendorErrorCode =
+  | 'duplicate'
+  | 'validation'
+  | 'sequence-exhausted'
+  | 'not-found'
+  | 'photo'
+  /** The vendor is deactivated: restore it before editing, changing the photo or regenerating the QR. */
+  | 'deactivated'
+  /** Too many vendors are being issued at once (callable `aborted`); safe to retry. */
+  | 'busy'
+  /** The import outran the client timeout; the server may have saved some rows. */
+  | 'import-timeout'
+  | 'unknown';
 
 export const VENDOR_ERROR_MESSAGES: Record<VendorErrorCode, string> = {
-  duplicate: 'A vendor with this name is already registered in this association.',
+  duplicate: 'A vendor with the same details is already registered in this association.',
   validation: 'Some vendor details are invalid. Check the form and try again.',
   'sequence-exhausted': 'No more vendor IDs are available for this year.',
   'not-found': 'Vendor not found.',
   photo: 'The photo could not be uploaded. Use a JPG or PNG under 2 MB and try again.',
+  deactivated: 'This vendor is deactivated. Restore the vendor before editing it.',
+  busy: 'Many vendors are being registered right now. Please try again.',
+  'import-timeout':
+    'The import took too long. Some rows may have been saved — import the same file again; saved rows are skipped as duplicates.',
   unknown: 'Something went wrong. Please try again.',
 };
 
@@ -168,6 +227,26 @@ export interface VendorService {
    * vendors, and re-signs the QR token when the expiry changes.
    */
   update(id: string, input: VendorUpdateInput): Promise<Vendor>;
+  /**
+   * Deactivates (`active: false`, status `revoked`: the ID scans as revoked) or restores a vendor
+   * (`setVendorStatus`). The QR token and expiry are unchanged, so a restored card scans valid again.
+   */
+  setStatus(id: string, active: boolean): Promise<Vendor>;
+  /**
+   * The storefront photo of the vendor's on-site location verification as a JPEG data URI (re-encoded
+   * by the server, no metadata; never a Storage URL), or null without one (`getVendorLocationPhoto`).
+   */
+  locationPhoto(id: string, variant: VendorLocationPhotoVariant): Promise<string | null>;
+  /**
+   * Listens to one vendor's location (Firestore `onSnapshot` on `vendors/{id}`) until the returned
+   * function is called (idempotent). `onChange` gets null when the vendor does not exist. A listen
+   * error ends the listener: subscribe again to retry.
+   */
+  watchLocation(
+    id: string,
+    onChange: (live: VendorLocationLive | null, meta: VendorLocationMeta) => void,
+    onError: (error: VendorError) => void,
+  ): () => void;
   /** Associations created by imports, sorted by code. */
   listAssociations(): Promise<Association[]>;
   importRows(request: ImportRequest): Promise<ImportResult>;

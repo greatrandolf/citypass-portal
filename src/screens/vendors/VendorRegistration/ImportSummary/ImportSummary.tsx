@@ -5,9 +5,10 @@ import { Banner } from '@packages/ui/Banner';
 import { Button } from '@packages/ui/Button';
 
 import { Typography } from '@/constants/theme';
-import type { WorkbookImportResult } from '@/hooks/use-vendors';
+import type { ImportBatchRef, ImportStopped, WorkbookImportResult } from '@/hooks/use-vendors';
 import { useTheme } from '@/hooks/use-theme';
 import type { SkippedRow } from '@/services/vendors';
+import { describeBatch } from '@/utils/import-batches';
 
 import { styles } from './styles';
 
@@ -34,15 +35,46 @@ export function duplicateMatchText(row: DuplicateSkip): string {
   return `matches ${sheet}row ${match.row} in this file`;
 }
 
+/** The backend's `BUSY_REASON` (import-vendors.ts): rows not reached before the contention deadline. */
+export const BUSY_SKIP_REASON = 'Many vendors were being registered at the same time. Import this row again';
+
+export function isBusySkip(row: SkippedRow): boolean {
+  return row.reason === BUSY_SKIP_REASON;
+}
+
 export function importSummaryMessage(
   result: Pick<WorkbookImportResult, 'created' | 'skipped' | 'warnings' | 'associations'>,
 ): string {
   const duplicates = result.skipped.filter(isDuplicateSkip).length;
+  const busy = result.skipped.filter(isBusySkip).length;
+  const counts = [
+    ...(duplicates > 0 ? [plural(duplicates, 'duplicate')] : []),
+    ...(busy > 0 ? [`${busy} not imported — busy, import again`] : []),
+  ];
   return (
     `Imported ${plural(result.created.length, 'vendor')} from ${plural(result.associations.length, 'association')}. ` +
-    `Skipped ${plural(result.skipped.length, 'row')}${duplicates > 0 ? ` (${plural(duplicates, 'duplicate')})` : ''}. ` +
+    `Skipped ${plural(result.skipped.length, 'row')}${counts.length > 0 ? ` (${counts.join(', ')})` : ''}. ` +
     `${plural(result.warnings.length, 'warning')}.`
   );
+}
+
+/** Shown when a batched import stops at a failed batch (no automatic retry). */
+export function importStoppedMessage(stop: Pick<ImportStopped, 'batch' | 'total' | 'percent'>): string {
+  return (
+    `Import stopped at ${stop.percent}% (batch ${stop.batch} of ${stop.total}). ` +
+    'Rows already saved are kept — import the same file again to finish; saved rows are skipped as duplicates.'
+  );
+}
+
+const BATCH_STATUS_TEXT: Record<ImportBatchRef['status'], string> = {
+  imported: 'imported',
+  failed: 'failed',
+  'not-run': 'not run',
+};
+
+/** "Batch 2 of 5 (imported): Sheet3 rows 4–503". */
+export function batchLines(batches: readonly ImportBatchRef[]): string[] {
+  return batches.map((b, i) => `Batch ${i + 1} of ${batches.length} (${BATCH_STATUS_TEXT[b.status]}): ${describeBatch(b)}`);
 }
 
 export type ImportSummaryProps = {
@@ -139,21 +171,32 @@ export function ImportSummary({ result, error, onDismiss, onViewVendor }: Import
     return <Banner variant="error" title="Import failed" message={error} onDismiss={onDismiss} testID="import-error" />;
   }
   if (!result) return null;
-  const color = result.created.length > 0 ? theme.onSuccessContainer : theme.onSurface;
+  const stopped = result.stopped ?? null;
+  const variant = stopped ? 'error' : result.created.length > 0 ? 'success' : 'info';
+  const color = stopped ? theme.onErrorContainer : result.created.length > 0 ? theme.onSuccessContainer : theme.onSurface;
+  const batchList = batchLines(result.batches ?? []);
   const sheetLines = result.skippedSheets.map((s) => `${s.sheet}: ${s.reason}`);
   const duplicates = result.skipped.filter(isDuplicateSkip);
   const skippedLines = result.skipped
     .filter((s) => !isDuplicateSkip(s))
     .map((s) => `${s.sheet}, row ${s.row}: ${s.reason}`);
   const warningLines = result.warnings.map((w) => `${w.sheet}, row ${w.row}: ${w.message}`);
-  const hasDetails = sheetLines.length + skippedLines.length + warningLines.length > 0;
+  const hasDetails = sheetLines.length + skippedLines.length + warningLines.length + batchList.length > 0;
   return (
     <Banner
-      variant={result.created.length > 0 ? 'success' : 'info'}
+      variant={variant}
       title={result.sourceName}
       message={importSummaryMessage(result)}
       onDismiss={onDismiss}
       testID="import-summary">
+      {stopped ? (
+        <View style={styles.group} testID="import-stopped">
+          <Text style={[Typography.labelLg, { color }]}>{importStoppedMessage(stopped)}</Text>
+          <Text style={[Typography.labelMd, { color }]} testID="import-stopped-reason">
+            Batch {stopped.batch} failed: {stopped.reason}
+          </Text>
+        </View>
+      ) : null}
       <DuplicateGroup rows={duplicates} color={color} onViewVendor={onViewVendor} />
       {hasDetails ? (
         <View style={styles.list}>
@@ -168,6 +211,7 @@ export function ImportSummary({ result, error, onDismiss, onViewVendor }: Import
           />
           {expanded ? (
             <>
+              <Group title="Batches" lines={batchList} color={color} />
               <Group title="Skipped sheets" lines={sheetLines} color={color} />
               <Group title="Skipped rows" lines={skippedLines} color={color} />
               <Group title="Warnings" lines={warningLines} color={color} />

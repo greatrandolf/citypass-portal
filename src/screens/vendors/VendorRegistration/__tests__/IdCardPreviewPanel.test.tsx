@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 
 import { FLIP_DURATION_MS, IdCardPreviewPanel, type IdCardPreviewPanelProps } from '../IdCardPreviewPanel';
 import { FLIP_BUTTON_INSET } from '../IdCardPreviewPanel/styles';
+import { Colors } from '@/constants/theme';
 
 // Reduced-motion switch for AC4; everything else is the real Reanimated (JS implementation in Jest).
 let mockReduceMotion = false;
@@ -60,6 +61,12 @@ describe('IdCardPreviewPanel header actions (AC1, AC2)', () => {
     expect(screen.queryByText('Full Pass View')).toBeNull();
   });
 
+  it('labels the print size as 100 x 150 mm (id-card-4x6 Revision 2)', async () => {
+    await renderPanel();
+    expect(screen.getByText('100 × 150 mm • 300 DPI')).toBeOnTheScreen();
+    expect(screen.queryByText(/4 × 6 in|CR80/)).toBeNull();
+  });
+
   it('prints and opens the pass', async () => {
     const props = await renderPanel();
     await fireEvent.press(screen.getByRole('button', { name: 'Print ID Card' }));
@@ -83,6 +90,31 @@ describe('IdCardPreviewPanel header actions (AC1, AC2)', () => {
     await fireEvent.press(link);
     expect(props.onOpenPass).not.toHaveBeenCalled();
     expect(screen.getByTestId('card-status')).toHaveTextContent('No expiry');
+  });
+});
+
+describe('IdCardPreviewPanel deactivated badge (vendor-deactivate D1)', () => {
+  it('shows a "Deactivated" error badge for a revoked vendor instead of the expiry badge', async () => {
+    await renderPanel({ status: 'active', revoked: true });
+    const badge = screen.getByTestId('card-status');
+    expect(badge).toHaveTextContent('Deactivated');
+    await screen.rerender(<IdCardPreviewPanel data={data} status="pending-ci" revoked isDraft={false} isPrinting={false} />);
+    expect(screen.getByTestId('card-status')).toHaveTextContent('Deactivated', { exact: true });
+    expect(badge).not.toHaveTextContent('Active');
+    expect(badge).toHaveStyle({ backgroundColor: Colors.light.errorContainer });
+  });
+
+  it.each([
+    ['active', 'Active', Colors.light.successContainer],
+    // ci-pending-status AC21: an active expiry without an on-site verification.
+    ['pending-ci', 'Pending CI', Colors.light.warningContainer],
+    ['expiring-soon', 'Expiring Soon', Colors.light.warningContainer],
+    ['expired', 'Expired', Colors.light.errorContainer],
+  ] as const)('keeps the %s expiry badge for an active vendor', async (status, label, bg) => {
+    await renderPanel({ status, revoked: false });
+    const badge = screen.getByTestId('card-status');
+    expect(badge).toHaveTextContent(label);
+    expect(badge).toHaveStyle({ backgroundColor: bg });
   });
 });
 
@@ -437,5 +469,41 @@ describe('IdCardPreviewPanel without actions, with a test ID prefix (VD7, VD30)'
     expect(screen.getByTestId('x-actions')).toBeOnTheScreen();
     expect(screen.getByTestId('x-print')).toBeOnTheScreen();
     expect(screen.getByTestId('x-open-pass')).toBeOnTheScreen();
+  });
+});
+
+/** ci-location-live-view AC36–AC37: "Store photo" next to Print ID Card opens the location dialog. */
+describe('IdCardPreviewPanel "Store photo" (AC36, AC37)', () => {
+  it('sits next to Print ID Card with the storefront icon and calls onOpenLocation', async () => {
+    const onOpenLocation = jest.fn();
+    await renderPanel({ onOpenLocation });
+    const actions = screen.getByTestId('id-card-preview-actions');
+    const ids = (actions.children as { props: { testID?: string } }[]).map((c) => c.props.testID);
+    expect(ids.indexOf('id-card-location')).toBe(ids.indexOf('id-card-print') + 1);
+    const button = within(actions).getByRole('button', { name: 'Store photo' });
+    expect(button).toBeEnabled();
+    // The decorative icon (SymbolView is a plain View in Jest) is the Material "storefront" symbol.
+    expect(JSON.stringify(screen.toJSON())).toMatch(/"testID":"id-card-location"[^]*?"web":"storefront"/);
+    await fireEvent.press(button);
+    expect(onOpenLocation).toHaveBeenCalledTimes(1);
+  });
+
+  it('is disabled with "Issue the ID first" on the empty card', async () => {
+    const onOpenLocation = jest.fn();
+    await renderPanel({ onOpenLocation, isDraft: true, status: null });
+    const button = screen.getByTestId('id-card-location');
+    expect(button).toBeDisabled();
+    expect(button).toHaveProp('accessibilityHint', 'Issue the ID first');
+    await fireEvent.press(button);
+    expect(onOpenLocation).not.toHaveBeenCalled();
+  });
+
+  it('is absent without onPrint (the Add Vendor preview) and follows the test ID prefix', async () => {
+    const r = await render(<IdCardPreviewPanel data={data} status="active" isDraft onOpenLocation={jest.fn()} testIDPrefix="add-preview" />);
+    expect(screen.queryByRole('button', { name: 'Store photo' })).toBeNull();
+    expect(screen.queryByTestId('add-preview-location')).toBeNull();
+    await r.unmount();
+    await renderPanel({ onOpenLocation: jest.fn(), testIDPrefix: 'x' });
+    expect(screen.getByTestId('x-location')).toBeOnTheScreen();
   });
 });

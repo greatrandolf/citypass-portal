@@ -3,13 +3,22 @@
  * cells as already read by `xls-import.web.ts`, so it runs and is tested on every platform.
  *
  * Expected sheet shape (one association per sheet):
- *   - a title cell `(CODE) FULL NAME` above the header, e.g. `(ABC) ABC VENDORS ASSOCIATION`;
+ *   - an association title above the header, in one of these forms:
+ *       `(CODE) FULL NAME`, e.g. `(ABC) ABC VENDORS ASSOCIATION` or
+ *         `(SAVE-A) SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION` (one leading `-`, `–` or `:`
+ *         after the `)` is dropped; dashes inside the name are kept);
+ *       `(CODE)` alone, e.g. `(FFVA)`: the name is the code (the backend never overwrites an
+ *         existing association name with it);
+ *       a one-word code as the first non-blank cell above the header, e.g. `NAMASAJO`, used only
+ *         when no cell has a `(CODE)` title.
+ *     Codes are letters, digits and inner single dashes, at most 20 characters (same rule as the
+ *     backend's `ASSOCIATION_CODE`);
  *   - a header row containing a `NAME` cell (often merged over a running-number column and the
  *     name column), plus columns such as SEX/GENDER, DATE OF BIRTH, CONTACT #, RGSTD BRGY and the
  *     optional EMERGENCY CONTACT / EMERGENCY ADDRESS / EMERGENCY CONTACT NO;
  *   - one vendor per row below it. Trailing empty rows are ignored.
  */
-import { ImportError, MAX_IMPORT_ROWS } from '@/services/import-error';
+import { formatCount, ImportError, MAX_FILE_IMPORT_ROWS } from '@/services/import-error';
 import type { Association, ImportRow, RowWarning, Sex, SkippedRow } from '@/services/vendors';
 import { daysFromToday, formatIsoParts, parseIsoDate } from '@/utils/dates';
 import { cleanText, isValidPhMobile } from '@/utils/validation';
@@ -26,7 +35,7 @@ export type ParsedWorkbook = {
   skipped: SkippedRow[];
   /** Values that could not be read and were left empty (the row is still imported). */
   warnings: RowWarning[];
-  /** Sheets without a `(CODE) NAME` title or a NAME header. */
+  /** Sheets without an association title, a NAME header, or vendor rows. */
   skippedSheets: SkippedSheet[];
 };
 
@@ -39,14 +48,20 @@ export const IMPORT_WARNINGS = {
 } as const;
 
 export const SHEET_SKIP_REASONS = {
-  noTitle: 'No association title like "(CODE) ASSOCIATION NAME" above the header row',
+  noTitle:
+    'No association title above the header row. Use "(CODE) NAME", "(CODE)" or a one-word code such as "NAMASAJO"',
+  noCode: 'Title has no association code. Write it as "(CODE) NAME"',
   noHeader: 'No header row with a NAME column',
   noRows: 'No vendor rows below the header',
 } as const;
 
 export const NAME_MISSING_REASON = 'Name is missing';
 
-const TITLE = /^\((\w+)\)\s*(.+)$/;
+const TITLE = /^\(([A-Za-z0-9-]+)\)\s*(.*)$/;
+/** Same pattern as the backend's `ASSOCIATION_CODE`; `--` is rejected separately. */
+const ASSOCIATION_CODE = /^[A-Z0-9](?:[A-Z0-9-]{0,18}[A-Z0-9])?$/;
+/** One separator between the `(CODE)` and the name, e.g. `(ABC) - NAME` or `(ABC): NAME`. */
+const LEADING_SEPARATOR = /^[-–:]\s*/;
 const MAX_ASSOCIATION_NAME = 120;
 
 type ColumnKey =
@@ -118,14 +133,46 @@ function isNumberCell(value: unknown): boolean {
   return typeof value === 'number' || /^\d+\.?$/.test(cellText(value));
 }
 
-/** `(CODE) NAME` → association; null when the text does not match. */
+/** True for an upper-cased association code: letters/digits/inner single dashes, max 20. */
+export function isAssociationCode(code: string): boolean {
+  return ASSOCIATION_CODE.test(code) && !code.includes('--');
+}
+
+/**
+ * `(CODE) NAME` or `(CODE)` → association (a code-only title uses the code as the name); null when
+ * the text does not match or the code is invalid.
+ */
 export function parseAssociationTitle(value: unknown): Association | null {
   const match = TITLE.exec(cellText(value));
   if (!match) return null;
   const code = match[1].toUpperCase();
-  const name = cleanText(match[2]);
-  if (code.length > 20 || !name || name.length > MAX_ASSOCIATION_NAME) return null;
+  if (!isAssociationCode(code)) return null;
+  const name = cleanText(match[2].replace(LEADING_SEPARATOR, '')) || code;
+  if (name.length > MAX_ASSOCIATION_NAME) return null;
   return { code, name };
+}
+
+const MONTH = /^(JAN(UARY)?|FEB(RUARY)?|MAR(CH)?|APR(IL)?|MAY|JUNE?|JULY?|AUG(UST)?|SEPT?(EMBER)?|OCT(OBER)?|NOV(EMBER)?|DEC(EMBER)?)$/;
+
+/**
+ * True for a date typed as text: dash-joined parts that are all month names or 1–4 digit groups,
+ * e.g. `15-JAN-2024`, `JAN-2024`, `2024-01-15`, or a bare month name such as `JAN` / `DECEMBER`.
+ */
+function isDateLike(text: string): boolean {
+  return text.split('-').every((part) => MONTH.test(part) || /^\d{1,4}$/.test(part));
+}
+
+/**
+ * A one-word title such as `NAMASAJO` → `{ code, name: code }` (upper-cased). Null unless the cell
+ * is a single token that is a valid code with at least one letter, not a placeholder (`N/A`) and
+ * not a date typed as text or a bare month name (such a code can still be written as `(CODE)`).
+ */
+export function parseOneWordTitle(value: unknown): Association | null {
+  if (typeof value !== 'string') return null;
+  const text = cellText(value).toUpperCase();
+  if (!text || /\s/.test(text) || EMPTY_MARKERS.has(text)) return null;
+  if (!isAssociationCode(text) || !/[A-Z]/.test(text) || isDateLike(text)) return null;
+  return { code: text, name: text };
 }
 
 export type NormalizedValue<T> = { value: T | null; warning?: string };
@@ -208,14 +255,19 @@ function findLayout(table: SheetTable): SheetLayout | SkippedSheet {
   const headerIndex = table.cells.findIndex((row) => row.some((cell) => headerText(cell) === 'NAME'));
   if (headerIndex === -1) return { sheet: table.name, reason: SHEET_SKIP_REASONS.noHeader };
 
+  const above = table.cells.slice(0, headerIndex).flat().filter((cell) => !isBlank(cell));
+  // Pass 1: the first `(CODE) NAME` / `(CODE)` cell anywhere above the header.
   let association: Association | null = null;
-  for (const row of table.cells.slice(0, headerIndex)) {
-    for (const cell of row) {
-      if (isBlank(cell)) continue;
-      association = parseAssociationTitle(cell);
-      if (association) break;
-    }
+  for (const cell of above) {
+    association = parseAssociationTitle(cell);
     if (association) break;
+  }
+  // Pass 2: only the first non-blank cell, and only as a one-word code.
+  if (!association && above.length > 0) {
+    association = parseOneWordTitle(above[0]);
+    if (!association && /\s/.test(cellText(above[0]))) {
+      return { sheet: table.name, reason: SHEET_SKIP_REASONS.noCode };
+    }
   }
   if (!association) return { sheet: table.name, reason: SHEET_SKIP_REASONS.noTitle };
 
@@ -243,7 +295,7 @@ function findLayout(table: SheetTable): SheetLayout | SkippedSheet {
 
 /**
  * Maps every sheet. Throws `ImportError` when no sheet is usable or there are more than
- * `MAX_IMPORT_ROWS` vendor rows in total. Row-level problems become skipped rows or warnings.
+ * `MAX_FILE_IMPORT_ROWS` vendor rows in total (the import sends them in batches). Row-level problems become skipped rows or warnings.
  */
 export function parseAssociationWorkbook(sheets: readonly SheetTable[], today: Date): ParsedWorkbook {
   const result: ParsedWorkbook = { associations: [], rows: [], skipped: [], warnings: [], skippedSheets: [] };
@@ -303,7 +355,10 @@ export function parseAssociationWorkbook(sheets: readonly SheetTable[], today: D
       result.skippedSheets.push({ sheet: table.name, reason: SHEET_SKIP_REASONS.noRows });
       continue;
     }
-    if (!result.associations.some((a) => a.code === association.code)) result.associations.push(association);
+    const known = result.associations.findIndex((a) => a.code === association.code);
+    if (known === -1) result.associations.push(association);
+    // A real name from another sheet beats a code-only placeholder (name === code).
+    else if (result.associations[known].name === association.code) result.associations[known] = association;
   }
 
   if (result.rows.length === 0) {
@@ -313,10 +368,10 @@ export function parseAssociationWorkbook(sheets: readonly SheetTable[], today: D
     }
     if (result.skipped.length === 0) throw new ImportError('empty', 'This file has no vendor rows to import.');
   }
-  if (result.rows.length > MAX_IMPORT_ROWS) {
+  if (result.rows.length > MAX_FILE_IMPORT_ROWS) {
     throw new ImportError(
       'too-many-rows',
-      `This file has ${result.rows.length} vendor rows; the limit is ${MAX_IMPORT_ROWS}. Split it and try again.`,
+      `This file has ${formatCount(result.rows.length)} vendor rows; the limit is ${formatCount(MAX_FILE_IMPORT_ROWS)} per file. Split it and try again.`,
     );
   }
   return result;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Production deploy of the CityPass portal (web) to Firebase Hosting, site citypass-29c3b
-# (https://citypass-29c3b.web.app, custom domain https://cebucitypass.com).
+# (https://citypass-29c3b.web.app, custom domain https://cebu.citypass.ph).
 #
 #   npm run deploy:prod              # full pipeline: checks, export, bundle check, deploy, smoke check
 #   DRY_RUN=1 npm run deploy:prod    # everything except the deploy and the smoke check
@@ -18,7 +18,8 @@
 #   5. firebase deploy --only hosting --project citypass-29c3b (from ../citypass-backend).
 #      Functions, Firestore and Storage are never deployed by this script.
 #   6. Smoke check: each live URL serves the new __common-*.js hash and the ID card backgrounds.
-#      cebucitypass.com is checked only once its DNS resolves.
+#      cebu.citypass.ph is checked too; until Firebase serves it (domain not connected or SSL still
+#      provisioning) that part only warns. REQUIRE_CUSTOM_DOMAIN=1 makes it fail instead.
 #
 # The functions are also usable on their own: `source scripts/deploy-prod.sh` defines them without
 # running anything (e.g. `check_bundle /path/to/dist`).
@@ -27,7 +28,7 @@ set -euo pipefail
 
 PROJECT_ID="citypass-29c3b"
 PRIMARY_URL="https://citypass-29c3b.web.app"
-CUSTOM_DOMAIN_URL="https://cebucitypass.com"
+CUSTOM_DOMAIN_URL="https://cebu.citypass.ph"
 EMULATOR_VARS="EXPO_PUBLIC_USE_FIREBASE_EMULATORS EXPO_PUBLIC_FIREBASE_EMULATOR_HOST"
 # Env files `expo export` loads when NODE_ENV=production (the *.development* files are not loaded).
 PRODUCTION_ENV_FILES=".env .env.local .env.production .env.production.local"
@@ -169,6 +170,11 @@ check_bundle() {
 # ---------------------------------------------------------------------------------------------
 deploy_hosting() {
   local extra="${1:-}"
+  # Firebase CLI 15+ refuses a public dir outside the backend project, so firebase.json serves
+  # citypass-backend/hosting/ (git-ignored): a fresh copy of dist made here.
+  info "copy dist -> citypass-backend/hosting"
+  rm -rf "$BACKEND_DIR/hosting" && cp -R "$DIST_DIR" "$BACKEND_DIR/hosting" \
+    || { fail "could not copy dist to $BACKEND_DIR/hosting"; return 1; }
   info "(cd citypass-backend && firebase deploy --only hosting --project $PROJECT_ID $extra)"
   # shellcheck disable=SC2086 # $extra is empty or a single flag
   (cd "$BACKEND_DIR" && firebase deploy --only hosting --project "$PROJECT_ID" --non-interactive $extra) \
@@ -225,8 +231,14 @@ smoke_check() {
     warn "$CUSTOM_DOMAIN_URL does not resolve yet (domain not connected); skipped"
     return 0
   fi
-  smoke_check_url "$CUSTOM_DOMAIN_URL" "$DIST_DIR" \
-    || { fail "$CUSTOM_DOMAIN_URL resolves but fails the smoke check (still provisioning SSL? see README)"; return 1; }
+  # .ph (like many TLDs) answers unregistered names with a placeholder address, so "resolves" does
+  # not mean "connected". Until Firebase serves the domain this part only warns.
+  if ! smoke_check_url "$CUSTOM_DOMAIN_URL" "$DIST_DIR"; then
+    if [[ "${REQUIRE_CUSTOM_DOMAIN:-}" == "1" ]]; then
+      fail "$CUSTOM_DOMAIN_URL fails the smoke check"; return 1
+    fi
+    warn "$CUSTOM_DOMAIN_URL is not serving this release yet (domain not connected, or SSL still provisioning); web.app passed"
+  fi
 }
 
 # ---------------------------------------------------------------------------------------------

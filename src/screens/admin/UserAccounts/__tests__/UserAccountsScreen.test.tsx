@@ -10,8 +10,9 @@ import {
   type FakeAuthService,
   type FakeClipboard,
 } from '../../../../../jest/fakes';
+import { withAllModulesOn } from '../../../../../jest/module-switch';
 import { EMPTY_ACCOUNTS_TEXT, REGENERATE_CONFIRM_TEXT } from '..';
-import { SHOWN_ONCE_TEXT } from '../ActivationPanel';
+import { BOTH_INTRO, BOTH_ONE_USE_TEXT, SHOWN_ONCE_TEXT, VERIFIER_INTRO, WEB_INTRO } from '../ActivationPanel';
 
 jest.mock('@packages/responsive', () => {
   const actual = jest.requireActual('@packages/responsive');
@@ -58,6 +59,22 @@ async function openCreate() {
 }
 
 describe('create dialog roles (UA17)', () => {
+  it('lists Administration and Vendor Management only; Street Sweepers and CCTO Personnel are hidden (AC-18)', async () => {
+    await openAccounts();
+    await openCreate();
+    for (const name of ['Super Admin', 'Admin', 'Vendor Management', 'Inspector', 'Officer']) {
+      expect(checkbox(name)).not.toBeChecked();
+    }
+    expect(dialog().queryByTestId('role-street-sweeper')).toBeNull();
+    expect(dialog().queryByTestId('role-ccto')).toBeNull();
+    expect(dialog().queryByText(/Street Sweepers|CCTO Personnel/)).toBeNull();
+    expect(dialog().queryByTestId('role-no-visible-modules-hint')).toBeNull();
+  });
+});
+
+describe('create dialog roles (UA17, modules on)', () => {
+  withAllModulesOn();
+
   it('starts unchecked, requires a role, and has a tri-state Vendor Management parent', async () => {
     await openAccounts();
     await openCreate();
@@ -117,6 +134,8 @@ describe('create → activation panel (UA18)', () => {
     expect(screen.getByTestId('activation-link')).toHaveTextContent(url);
     expect(screen.getByTestId('activation-valid-until')).toHaveTextContent(/^Valid until .+ \(Asia\/Manila\)$/);
     expect(screen.getByText(SHOWN_ONCE_TEXT)).toBeOnTheScreen();
+    // An Inspector is a Verifier account: the panel is unchanged (AC-4).
+    expect(screen.getByTestId('activation-intro')).toHaveTextContent(VERIFIER_INTRO('QA Inspector'));
 
     await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
     expect(fakeClipboard.copy).toHaveBeenCalledWith(url);
@@ -138,39 +157,211 @@ describe('server errors stay inline (UA19)', () => {
     await openCreate();
     await fireEvent.changeText(dialog().getByLabelText('Full name'), 'QA Duplicate');
     await fireEvent.changeText(dialog().getByLabelText('Email'), 'alpha.pending@example.test');
-    await fireEvent.press(checkbox('CCTO Personnel'));
+    await fireEvent.press(checkbox('Officer'));
     await fireEvent.press(dialog().getByRole('button', { name: 'Create account' }));
     expect(await dialog().findByText('An account with this email already exists')).toBeOnTheScreen();
     expect(dialog().getByLabelText('Full name')).toHaveDisplayValue('QA Duplicate');
     expect(dialog().getByLabelText('Email')).toHaveDisplayValue('alpha.pending@example.test');
-    expect(checkbox('CCTO Personnel')).toBeChecked();
+    expect(checkbox('Officer')).toBeChecked();
     expect(screen.queryByTestId('activation-panel')).toBeNull();
   });
 
   it('invalid-argument fieldErrors.email shows under Email', async () => {
     await openAccounts();
     await openCreate();
-    await fireEvent.changeText(dialog().getByLabelText('Full name'), 'QA Sweeper');
-    await fireEvent.changeText(dialog().getByLabelText('Email'), 'qa.sweeper@example.test');
-    await fireEvent.press(checkbox('Street Sweepers'));
+    await fireEvent.changeText(dialog().getByLabelText('Full name'), 'QA Inspector');
+    await fireEvent.changeText(dialog().getByLabelText('Email'), 'qa.inspector@example.test');
+    await fireEvent.press(checkbox('Inspector'));
     fakeAccounts.__failNext(new AccountsError('invalid-input', undefined, { email: 'Enter a valid email address' }));
     await fireEvent.press(dialog().getByRole('button', { name: 'Create account' }));
     expect(await dialog().findByText('Enter a valid email address')).toBeOnTheScreen();
-    expect(dialog().getByLabelText('Email')).toHaveDisplayValue('qa.sweeper@example.test');
+    expect(dialog().getByLabelText('Email')).toHaveDisplayValue('qa.inspector@example.test');
   });
 
-  it('edit keeps the email read-only and saves new roles', async () => {
+  it('edit keeps the email read-only and saves new roles, keeping the hidden role (AC-19)', async () => {
     const update = jest.spyOn(accountsService, 'update');
     await openAccounts();
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Sweeper' }));
     expect(await screen.findByTestId('account-dialog')).toBeOnTheScreen();
     expect(dialog().getByLabelText('Email')).not.toBeEnabled();
-    expect(checkbox('Street Sweepers')).toBeChecked();
-    await fireEvent.press(checkbox('CCTO Personnel'));
+    expect(dialog().queryByTestId('role-street-sweeper')).toBeNull();
+    await fireEvent.press(checkbox('Officer'));
     await fireEvent.press(dialog().getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(screen.queryByTestId('account-dialog')).toBeNull());
-    expect(update).toHaveBeenCalledWith('sweeper-test-1', { name: 'Charlie Sweeper', roles: ['streetSweeper', 'ccto'] });
+    expect(update).toHaveBeenCalledWith('sweeper-test-1', { name: 'Charlie Sweeper', roles: ['officer', 'streetSweeper'] });
     expect(await screen.findByText('Charlie Sweeper was saved.')).toBeOnTheScreen();
+  });
+
+  describe('modules on', () => {
+    withAllModulesOn();
+
+    it('edit keeps the email read-only and saves new roles', async () => {
+      const update = jest.spyOn(accountsService, 'update');
+      await openAccounts();
+      await fireEvent.press(screen.getByRole('button', { name: 'Edit Charlie Sweeper' }));
+      expect(await screen.findByTestId('account-dialog')).toBeOnTheScreen();
+      expect(dialog().getByLabelText('Email')).not.toBeEnabled();
+      expect(checkbox('Street Sweepers')).toBeChecked();
+      await fireEvent.press(checkbox('CCTO Personnel'));
+      await fireEvent.press(dialog().getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(screen.queryByTestId('account-dialog')).toBeNull());
+      expect(update).toHaveBeenCalledWith('sweeper-test-1', { name: 'Charlie Sweeper', roles: ['streetSweeper', 'ccto'] });
+      expect(await screen.findByText('Charlie Sweeper was saved.')).toBeOnTheScreen();
+    });
+  });
+});
+
+/** Fills the create form, ticks `boxes` and submits; returns the created account's activation URL. */
+async function createWith(name: string, email: string, boxes: string[]) {
+  const create = jest.spyOn(accountsService, 'create');
+  await openCreate();
+  await fireEvent.changeText(dialog().getByLabelText('Full name'), name);
+  await fireEvent.changeText(dialog().getByLabelText('Email'), email);
+  for (const box of boxes) await fireEvent.press(checkbox(box));
+  await fireEvent.press(dialog().getByRole('button', { name: 'Create account' }));
+  expect(await screen.findByTestId('activation-panel')).toBeOnTheScreen();
+  const { activation } = await create.mock.results[create.mock.results.length - 1].value;
+  return { create, url: `${ORIGIN}/activate#token=${activation.token}` };
+}
+
+describe('create → activation mode by role (portal-admin-activation)', () => {
+  it('Admin + Officer: web mode, a link to send, no QR code and no Verifier/PIN text (AC-1)', async () => {
+    await openAccounts();
+    const { create, url } = await createWith('QA Admin', 'qa.admin@example.test', ['Admin', 'Officer']);
+    expect(create).toHaveBeenCalledWith({ name: 'QA Admin', email: 'qa.admin@example.test', roles: ['officer', 'admin'] });
+    expect(screen.getByTestId('activation-intro')).toHaveTextContent(
+      'Send this link to QA Admin. They open it in a web browser, create a password and confirm it, then sign in with qa.admin@example.test.',
+    );
+    expect(screen.getByTestId('activation-link')).toHaveTextContent(url);
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeOnTheScreen();
+    expect(screen.getByTestId('activation-valid-until')).toHaveTextContent(/^Valid until .+ \(Asia\/Manila\)$/);
+    expect(screen.getByText(SHOWN_ONCE_TEXT)).toBeOnTheScreen();
+    expect(screen.queryByTestId('activation-qr')).toBeNull();
+    expect(dialog().queryByText(/Verifier|PIN/)).toBeNull();
+  });
+
+  it('Super Admin: every role is sent, and the panel is web mode (AC-2, AC-25)', async () => {
+    await openAccounts();
+    const { create } = await createWith('QA Super', 'qa.super@example.test', ['Super Admin']);
+    expect(create).toHaveBeenCalledWith({
+      name: 'QA Super',
+      email: 'qa.super@example.test',
+      roles: ['officer', 'inspector', 'streetSweeper', 'ccto', 'ciLocation', 'admin', 'superAdmin'],
+    });
+    expect(screen.getByTestId('activation-intro')).toHaveTextContent(WEB_INTRO('QA Super', 'qa.super@example.test'));
+    expect(screen.queryByTestId('activation-qr')).toBeNull();
+    expect(dialog().queryByText(/Verifier|PIN/)).toBeNull();
+  });
+
+  it('Officer only: web mode (AC-3)', async () => {
+    await openAccounts();
+    await createWith('QA Officer', 'qa.officer@example.test', ['Officer']);
+    expect(screen.getByTestId('activation-intro')).toHaveTextContent(WEB_INTRO('QA Officer', 'qa.officer@example.test'));
+    expect(screen.queryByTestId('activation-qr')).toBeNull();
+    expect(dialog().queryByText(/Verifier|PIN/)).toBeNull();
+  });
+
+  it.each([
+    [['Inspector', 'Officer']],
+    [['Inspector', 'Admin']],
+  ])('%p: both mode, with the QR code and the one-use note (AC-5)', async (boxes) => {
+    await openAccounts();
+    const { url } = await createWith('QA Both', 'qa.both@example.test', boxes);
+    expect(screen.getByTestId('activation-intro')).toHaveTextContent(BOTH_INTRO('QA Both', 'qa.both@example.test'));
+    expect(screen.getByRole('image', { name: 'Activation QR code for QA Both' })).toHaveProp('payload', url);
+    expect(screen.getByTestId('activation-link')).toHaveTextContent(url);
+    expect(screen.getByTestId('activation-one-use')).toHaveTextContent(BOTH_ONE_USE_TEXT);
+  });
+});
+
+describe('regenerate wording by mode (AC-7)', () => {
+  const row = (uid: string) => within(screen.getByTestId(`account-row-${uid}`));
+
+  it('an Admin account: no "QR code" in the confirm text, and the web mode panel', async () => {
+    await openAccounts();
+    await fireEvent.press(row('admin-test-1').getByRole('button', { name: 'Regenerate activation for Test Admin' }));
+    const confirm = within(await screen.findByTestId('confirm-dialog'));
+    expect(
+      confirm.getByText('The current link will stop working. A new single-use link valid for 24 hours will be created for Test Admin.'),
+    ).toBeOnTheScreen();
+    expect(confirm.queryByText(/QR code/)).toBeNull();
+    await fireEvent.press(confirm.getByRole('button', { name: 'Regenerate' }));
+    expect(await screen.findByTestId('activation-panel')).toBeOnTheScreen();
+    expect(screen.getByTestId('activation-intro')).toHaveTextContent(WEB_INTRO('Test Admin', 'admin@example.test'));
+    expect(screen.queryByTestId('activation-qr')).toBeNull();
+    expect(within(screen.getByTestId('activation-dialog')).queryByText(/Verifier|PIN/)).toBeNull();
+  });
+
+  it('a Super Admin account is web mode too', async () => {
+    await openAccounts();
+    await fireEvent.press(row('superadmin-test-1').getByRole('button', { name: 'Regenerate activation for Test Super Admin' }));
+    const confirm = within(await screen.findByTestId('confirm-dialog'));
+    expect(confirm.queryByText(/QR code/)).toBeNull();
+    await fireEvent.press(confirm.getByRole('button', { name: 'Regenerate' }));
+    expect(await screen.findByTestId('activation-panel')).toBeOnTheScreen();
+    expect(screen.queryByTestId('activation-qr')).toBeNull();
+  });
+});
+
+describe('hidden roles in the list and on save (AC-19, AC-20, AC-21, AC-25)', () => {
+  const row = (uid: string) => within(screen.getByTestId(`account-row-${uid}`));
+
+  it('rows show visible roles only; hidden-only accounts show one neutral "No portal role" badge', async () => {
+    await openAccounts();
+    for (const uid of ['sweeper-test-1', 'deactivated-test-1']) {
+      expect(row(uid).getAllByLabelText(/^Role: /)).toHaveLength(1);
+      expect(row(uid).getByLabelText('Role: none in the portal')).toHaveTextContent('No portal role');
+    }
+    expect(row('mixed-test-1').getAllByLabelText(/^Role: /).map((n) => n.props.accessibilityLabel)).toEqual(['Role: Inspector']);
+    expect(row('superadmin-test-1').getAllByLabelText(/^Role: /).map((n) => n.props.accessibilityLabel)).toEqual(['Role: Super Admin']);
+    expect(row('admin-sweeper-test-1').getAllByLabelText(/^Role: /).map((n) => n.props.accessibilityLabel)).toEqual(['Role: Admin']);
+    expect(screen.queryByText(/Street Sweepers|CCTO Personnel/)).toBeNull();
+  });
+
+  it('Echo Mixed: a name-only change keeps the hidden role; unticking Inspector saves only the hidden role', async () => {
+    const update = jest.spyOn(accountsService, 'update');
+    await openAccounts();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Echo Mixed' }));
+    expect(await screen.findByTestId('account-dialog')).toBeOnTheScreen();
+    expect(checkbox('Inspector')).toBeChecked();
+    await fireEvent.changeText(dialog().getByLabelText('Full name'), 'Echo Mixed Renamed');
+    await fireEvent.press(dialog().getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByTestId('account-dialog')).toBeNull());
+    expect(update).toHaveBeenLastCalledWith('mixed-test-1', { name: 'Echo Mixed Renamed', roles: ['inspector', 'streetSweeper'] });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Edit Echo Mixed Renamed' }));
+    expect(await screen.findByTestId('account-dialog')).toBeOnTheScreen();
+    await fireEvent.press(checkbox('Inspector'));
+    await fireEvent.press(dialog().getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByTestId('account-dialog')).toBeNull());
+    expect(update).toHaveBeenLastCalledWith('mixed-test-1', { name: 'Echo Mixed Renamed', roles: ['streetSweeper'] });
+  });
+
+  it('a CCTO-only account saves a name change with no validation error', async () => {
+    const update = jest.spyOn(accountsService, 'update');
+    await openAccounts();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Bravo Deactivated' }));
+    expect(await screen.findByTestId('account-dialog')).toBeOnTheScreen();
+    await fireEvent.changeText(dialog().getByLabelText('Full name'), 'Bravo Renamed');
+    await fireEvent.press(dialog().getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByTestId('account-dialog')).toBeNull());
+    expect(screen.queryByTestId('roles-error')).toBeNull();
+    expect(update).toHaveBeenCalledWith('deactivated-test-1', { name: 'Bravo Renamed', roles: ['ccto'] });
+  });
+
+  it('editing a Super Admin row keeps one "Super Admin" badge and every role', async () => {
+    const update = jest.spyOn(accountsService, 'update');
+    await openAccounts();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Test Super Admin' }));
+    expect(await screen.findByTestId('account-dialog')).toBeOnTheScreen();
+    expect(checkbox('Super Admin')).toBeChecked();
+    await fireEvent.press(dialog().getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByTestId('account-dialog')).toBeNull());
+    expect(update).toHaveBeenCalledWith('superadmin-test-1', {
+      name: 'Test Super Admin',
+      roles: ['officer', 'inspector', 'streetSweeper', 'ccto', 'ciLocation', 'admin', 'superAdmin'],
+    });
+    expect(row('superadmin-test-1').getAllByLabelText(/^Role: /).map((n) => n.props.accessibilityLabel)).toEqual(['Role: Super Admin']);
   });
 });
 
@@ -183,6 +374,12 @@ describe('regenerate and deactivate (UA20)', () => {
     await fireEvent.press(row('pending-test-1').getByRole('button', { name: 'Regenerate activation for Alpha Pending' }));
     const confirm = within(await screen.findByTestId('confirm-dialog'));
     expect(confirm.getByText(new RegExp(REGENERATE_CONFIRM_TEXT))).toBeOnTheScreen();
+    // An Inspector keeps the QR code wording (AC-7).
+    expect(
+      confirm.getByText(
+        'The current link will stop working. A new single-use link and QR code valid for 24 hours will be created for Alpha Pending.',
+      ),
+    ).toBeOnTheScreen();
     await fireEvent.press(confirm.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
     expect(regenerate).not.toHaveBeenCalled();
@@ -238,5 +435,28 @@ describe('search and list states (UA21)', () => {
     expect(await screen.findByTestId('accounts-error')).toHaveTextContent(/Could not reach the server/);
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Alpha Pending')).toBeOnTheScreen();
+  });
+});
+
+describe('Credit Investigation Location accounts (ci-location-role AC18, AC19)', () => {
+  it('AC18: a ciLocation-only row shows the "Credit Investigation Location" badge, not "No portal role"', async () => {
+    const { account } = await accountsService.create({ name: 'QA Ci Row', email: 'qa.ci.row@example.test', roles: ['ciLocation'] });
+    await openAccounts();
+    const row = within(await screen.findByTestId(`account-row-${account.uid}`));
+    expect(row.getAllByLabelText(/^Role: /).map((n) => n.props.accessibilityLabel)).toEqual(['Role: Credit Investigation Location']);
+    expect(row.queryByText('No portal role')).toBeNull();
+  });
+
+  it('AC19: creating a CI-only account shows the QR; an officer-only account shows the link and the no-app-QR note', async () => {
+    await openAccounts();
+    await openCreate();
+    await fireEvent.changeText(dialog().getByLabelText('Full name'), 'QA Ci Create');
+    await fireEvent.changeText(dialog().getByLabelText('Email'), 'qa.ci.create@example.test');
+    await fireEvent.press(checkbox('Credit Investigation Location'));
+    await fireEvent.press(dialog().getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByTestId('activation-panel')).toBeOnTheScreen();
+    expect(screen.getByTestId('activation-qr')).toBeOnTheScreen();
+    expect(screen.getByTestId('activation-intro')).toHaveTextContent(VERIFIER_INTRO('QA Ci Create'));
+    expect(screen.queryByTestId('activation-no-app-qr')).toBeNull();
   });
 });

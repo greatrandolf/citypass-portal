@@ -4,10 +4,10 @@
  * and download URLs, and the typed callables. `vendors.firebase.ts` holds the logic and takes this
  * as an injectable dependency so it is unit tested without Firebase.
  */
-import { collection, doc, getDoc, getDocs, orderBy, query, type DocumentData } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, type DocumentData, type Unsubscribe } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadString } from 'firebase/storage';
 
-import type { Association, Sex } from '@/services/vendors';
+import type { Association, Sex, VendorLocationVerification } from '@/services/vendors';
 
 import { callFunction, type CallFn } from './callables';
 import type { VendorDto } from './dto';
@@ -21,6 +21,11 @@ export type VendorBackend = {
   /** Uploads base64 image bytes to `path` with the given content type. */
   uploadPhoto(path: string, base64: string, contentType: string): Promise<void>;
   downloadUrl(path: string): Promise<string>;
+  /**
+   * Listens to `vendors/{id}` (ci-location-live-view). `onNext` gets null when the doc does not exist,
+   * and `fromCache` from the snapshot metadata. Firestore ends the listener after an error.
+   */
+  watchVendor(id: string, onNext: (dto: VendorDto | null, fromCache: boolean) => void, onError: (error: unknown) => void): Unsubscribe;
 };
 
 const VENDORS = 'vendors';
@@ -49,6 +54,24 @@ function sexOf(value: unknown): Sex | null {
 }
 
 /**
+ * `vendors/{id}.locationVerification` (ci-location-verification) as officers see it: who, when
+ * (Timestamp → ISO), the accuracy, and whether a photo is stored. Null when absent or malformed. The
+ * verifier's uid and the photo's Storage path never leave this function.
+ */
+export function locationVerificationFromDoc(value: unknown): VendorLocationVerification | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (v.method !== 'on-site' || typeof v.byName !== 'string' || typeof v.accuracyM !== 'number' || !Number.isFinite(v.accuracyM)) {
+    return null;
+  }
+  const at = v.at;
+  if (!at || typeof at !== 'object' || !('toDate' in at) || typeof at.toDate !== 'function') return null;
+  const date: unknown = at.toDate();
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
+  return { byName: v.byName, at: date.toISOString(), accuracyM: v.accuracyM, hasPhoto: typeof v.photoPath === 'string' && v.photoPath.length > 0 };
+}
+
+/**
  * Maps a `vendors/{id}` document to the callable `VendorDto` shape (Timestamp → ISO string).
  * Missing fields read as empty/null, so older documents still list.
  */
@@ -71,11 +94,13 @@ export function vendorFromDoc(id: string, data: DocumentData): VendorDto {
     emergencyContactAddress: optional(data.emergencyContactAddress),
     emergencyContactNumber: optional(data.emergencyContactNumber),
     expiryDate: str(data.expiryDate),
+    businessLocation: optional(data.businessLocation),
     photoPath: typeof data.photoPath === 'string' && data.photoPath ? data.photoPath : null,
     issuedAt: isoOf(data.issuedAt),
     source: data.source === 'import' ? 'import' : 'manual',
     status: data.status === 'revoked' ? 'revoked' : 'active',
     qrToken: typeof data.qrToken === 'string' && data.qrToken ? data.qrToken : null,
+    locationVerification: locationVerificationFromDoc(data.locationVerification),
   };
   if (typeof data.importName === 'string') dto.importName = data.importName;
   return dto;
@@ -112,5 +137,14 @@ export const firebaseVendorBackend: VendorBackend = {
 
   downloadUrl(path) {
     return getDownloadURL(ref(getPhotoStorage(), path));
+  },
+
+  watchVendor(id, onNext, onError) {
+    return onSnapshot(
+      doc(getDb(), VENDORS, id),
+      { includeMetadataChanges: true },
+      (snap) => onNext(snap.exists() ? vendorFromDoc(snap.id, snap.data()) : null, snap.metadata.fromCache),
+      onError,
+    );
   },
 };

@@ -1,11 +1,12 @@
 /** Full Pass View shows both card sides (AC5). Synthetic fake data only. */
 import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
+import { Colors } from '@/constants/theme';
 import { authService, vendorService } from '@/services';
 import { createQrMatrix, qrPathData } from '@packages/ui/QrCode';
 
 import { appRoutes } from '../../../../../jest/app-routes';
-import { TEST_OFFICER, TEST_OFFICER_PASSWORD } from '../../../../../jest/fakes';
+import { TEST_OFFICER, TEST_OFFICER_PASSWORD, TEST_VENDORS, type FakeVendorService } from '../../../../../jest/fakes';
 
 let mockWidth = 1440;
 jest.mock('@packages/responsive', () => {
@@ -74,5 +75,45 @@ describe('VendorPassScreen QR (qr-public-page AC4/AC5)', () => {
     const { qrToken } = (await vendorService.get('CEB-VND-2026-0001')) ?? {};
     const { d } = qrPathData(createQrMatrix(`${prefix}${qrToken}`));
     expect(JSON.stringify(screen.toJSON())).toContain(JSON.stringify(d));
+  });
+});
+
+describe('VendorPassScreen status badge (ci-pending-status AC26)', () => {
+  const fakeVendors = vendorService as FakeVendorService;
+  const VERIFIED = { byName: 'Test Inspector', at: '2026-11-20T02:00:00.000Z', accuracyM: 12, hasPhoto: true };
+  const PIN = '10.293400,123.901200';
+  const status = () => within(screen.getByTestId('pass-status'));
+
+  beforeEach(() => {
+    mockWidth = 1440;
+  });
+
+  it('Pending CI (warning) for an active vendor not verified on site', async () => {
+    const [, bravo] = TEST_VENDORS;
+    fakeVendors.__seed({ ...bravo, status: 'active', businessLocation: null, locationVerification: null });
+    await openPass(bravo.id);
+    expect(status().getByText('Pending CI')).toBeOnTheScreen();
+    expect(status().queryByText('Active')).toBeNull();
+    expect(screen.getByTestId('pass-status')).toHaveStyle({ backgroundColor: Colors.light.warningContainer });
+  });
+
+  it('Active for a verified vendor', async () => {
+    const [alpha] = TEST_VENDORS;
+    fakeVendors.__seed({ ...alpha, status: 'active', businessLocation: PIN, locationVerification: VERIFIED });
+    await openPass(alpha.id);
+    expect(status().getByText('Active')).toBeOnTheScreen();
+    expect(status().queryByText('Pending CI')).toBeNull();
+    expect(screen.getByTestId('pass-status')).toHaveStyle({ backgroundColor: Colors.light.successContainer });
+  });
+
+  it('Expiring Soon and Expired are unchanged for unverified vendors', async () => {
+    const [, , charlie] = TEST_VENDORS;
+    fakeVendors.__seed({ ...charlie, status: 'active', businessLocation: null, locationVerification: null });
+    await openPass(charlie.id);
+    expect(status().getByText('Expiring Soon')).toBeOnTheScreen();
+    await screen.unmount();
+    fakeVendors.__seed({ ...charlie, id: 'CEB-VND-2026-0019', expiryDate: '2026-01-15', businessLocation: null, locationVerification: null });
+    await openPass('CEB-VND-2026-0019');
+    expect(status().getByText('Expired')).toBeOnTheScreen();
   });
 });

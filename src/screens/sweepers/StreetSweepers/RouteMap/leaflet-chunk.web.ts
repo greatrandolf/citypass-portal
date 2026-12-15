@@ -6,3 +6,5 @@
  */
 export { LeafletRouteMap } from './LeafletRouteMap.web';
 export { LeafletPolygonEditor } from '../../DistrictsRoutes/PolygonEditor/LeafletPolygonEditor.web';
+// Vendor business location picker (business-location-map); same chunk so Leaflet stays in one place.
+export { LeafletLocationMap } from '../../../vendors/VendorRegistration/LocationPicker/LeafletLocationMap.web';

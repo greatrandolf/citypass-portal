@@ -104,6 +104,11 @@ export type VendorFormOptions = {
    * the portal runs against the Firebase emulators (`allowPastExpiryForTesting`).
    */
   allowPastExpiry?: boolean;
+  /**
+   * The business address is read-only (the row editor, ci-location-live-view Q3): its required and
+   * length rules are skipped, so an imported vendor with a blank address can still be saved.
+   */
+  lockedAddress?: boolean;
 };
 
 /** True when `expiry` is a valid date that is today or earlier. */
@@ -145,8 +150,10 @@ export function validateVendorForm(
   if (!cleanText(values.businessType)) errors.businessType = m.businessTypeRequired;
   else if (tooLong(values, 'businessType')) errors.businessType = m.businessTypeLength;
 
-  if (!cleanText(values.businessAddress)) errors.businessAddress = m.businessAddressRequired;
-  else if (tooLong(values, 'businessAddress')) errors.businessAddress = m.businessAddressLength;
+  if (!options.lockedAddress) {
+    if (!cleanText(values.businessAddress)) errors.businessAddress = m.businessAddressRequired;
+    else if (tooLong(values, 'businessAddress')) errors.businessAddress = m.businessAddressLength;
+  }
 
   const phone = values.contactNumber.trim();
   if (phone && !isValidPhMobile(phone)) errors.contactNumber = m.contactFormat;
@@ -186,7 +193,9 @@ function orNull(value: string): string | null {
 }
 
 /** Normalized service values from a valid form (blank optional fields become null). */
-export function toVendorDetails(values: VendorFormValues): VendorDetails & { expiryDate: string } {
+export function toVendorDetails(
+  values: VendorFormValues,
+): VendorDetails & { expiryDate: string } {
   const phone = normalizePhone(values.contactNumber.trim());
   const emergencyPhone = normalizePhone(values.emergencyContactNumber.trim());
   return {

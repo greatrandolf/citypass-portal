@@ -18,11 +18,16 @@ jest.useFakeTimers({ now: new Date(2026, 10, 25, 10), advanceTimers: true });
 
 afterEach(() => jest.restoreAllMocks());
 
-type HarnessProps = { prefix: string; values?: Partial<VendorFormValues>; onFieldEdit?: (field: VendorFormField) => void };
+type HarnessProps = {
+  prefix: string;
+  values?: Partial<VendorFormValues>;
+  onFieldEdit?: (field: VendorFormField) => void;
+  vendorId?: string;
+};
 
 let latest: VendorFormValues | null = null;
 
-function Harness({ prefix, values, onFieldEdit }: HarnessProps) {
+function Harness({ prefix, values, onFieldEdit, vendorId }: HarnessProps) {
   const form = useVendorForm(() => new Date(), { values: { ...EMPTY_VENDOR_FORM, expiryDate: '2027-11-25', ...values }, photoUri: null });
   // Exposes the form values to the test after each render (not during it).
   useEffect(() => {
@@ -37,9 +42,26 @@ function Harness({ prefix, values, onFieldEdit }: HarnessProps) {
       onRetryAssociations={() => undefined}
       testIDPrefix={prefix}
       onFieldEdit={onFieldEdit}
+      vendorId={vendorId}
     />
   );
 }
+
+describe('Vendor ID field (vendor-deactivate AC5)', () => {
+  it('the row editor shows the vendor ID first, read-only and monospace', async () => {
+    await render(<Harness prefix="edit" vendorId="CEB-VND-2026-0136" />);
+    const field = screen.getByLabelText('Vendor ID');
+    expect(field).toHaveProp('value', 'CEB-VND-2026-0136');
+    expect(field).toHaveProp('editable', false);
+    const order = screen.getAllByLabelText(/^(Vendor ID|Vendor Full Name)$/).map((n) => n.props.accessibilityLabel);
+    expect(order).toEqual(['Vendor ID', 'Vendor Full Name']);
+  });
+
+  it('the Add vendor dialog (no ID yet) has no Vendor ID field', async () => {
+    await render(<Harness prefix="input" />);
+    expect(screen.queryByLabelText('Vendor ID')).toBeNull();
+  });
+});
 
 describe.each(['input', 'edit'])('VendorFormFields (%s-)', (prefix) => {
   it('Date of Birth is a calendar date input: optional, max today, min 1900-01-01 (VD17, VD18)', async () => {

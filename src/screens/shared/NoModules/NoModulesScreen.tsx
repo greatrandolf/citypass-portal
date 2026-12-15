@@ -16,7 +16,11 @@ import { styles } from './styles';
 
 export const NO_MODULES_TITLE = 'No modules available yet';
 
-/** Placeholder home for roles without portal screens (Street Sweepers, CCTO, inspector-only). */
+/**
+ * Placeholder home for roles without portal screens (inspector-only, and Street Sweepers / CCTO
+ * while those modules are switched off in `@/constants/modules`). Badges go through `displayRoles`,
+ * so hidden roles show none.
+ */
 export function NoModulesScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();

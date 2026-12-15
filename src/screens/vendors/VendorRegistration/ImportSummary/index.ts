@@ -1,5 +1,7 @@
 export {
+  batchLines,
   duplicateMatchText,
+  importStoppedMessage,
   ImportSummary,
   importSummaryMessage,
   isDuplicateSkip,

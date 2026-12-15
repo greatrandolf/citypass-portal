@@ -1,7 +1,12 @@
 /** AC-53, AC-54 (Amendment A3): one workflows group at a time. */
 import { ACCOUNT_ROLES, type AccountRole } from '@/services/auth';
 
-import { workflowGroupFor } from '../workflow-group';
+import { isReportsPath, isVendorPath, workflowGroupFor } from '../workflow-group';
+
+// The Street Sweepers module is hidden by default (`@/constants/modules`); this suite tests it switched on.
+jest.mock('@/constants/modules', () => ({
+  MODULE_ENABLED: { officer: true, inspector: true, streetSweeper: true, ccto: true },
+}));
 
 const SUPER: AccountRole[] = [...ACCOUNT_ROLES];
 
@@ -28,6 +33,22 @@ describe('workflowGroupFor', () => {
       expect(workflowGroupFor(path, ['streetSweeper'])).not.toBe('vendors');
       expect(workflowGroupFor(path, ['officer'])).not.toBe('sweepers');
       expect(workflowGroupFor(path, ['inspector'])).toBeNull();
+    }
+  });
+});
+
+describe('Inspection Reports paths (inspector-reports-log AC9, AC12)', () => {
+  it('are vendor paths in the Vendor Workflows group', () => {
+    for (const path of ['/vendors/reports', '/vendors/reports/abc123']) {
+      expect(isReportsPath(path)).toBe(true);
+      expect(isVendorPath(path)).toBe(true);
+      expect(workflowGroupFor(path, ['officer'])).toBe('vendors');
+    }
+  });
+
+  it('do not include vendor passes or look-alike paths', () => {
+    for (const path of ['/vendors', '/vendors/CEB-VND-2026-0001', '/vendors/reportsX', '/reports']) {
+      expect(isReportsPath(path)).toBe(false);
     }
   });
 });

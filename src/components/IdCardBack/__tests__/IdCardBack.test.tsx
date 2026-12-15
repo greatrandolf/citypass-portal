@@ -14,7 +14,6 @@ import {
 import { FontFamilies, IdCardColors } from '@/constants/theme';
 
 import {
-  ID_CARD_BACK_SIGNATORY,
   ID_CARD_BACK_SIGNATORY_OFFICE,
   ID_CARD_BACK_SIGNATORY_OFFICE_LONG,
   ID_CARD_EMERGENCY_LABEL,
@@ -51,7 +50,6 @@ describe('IdCardBack (AC1, AC2, AC6)', () => {
       'renewed as required by the Plaza Testa Vendors Association (PTVA).',
       'within the designated Plaza Testa vending area.',
       'reported immediately to the PTVA officers for proper documentation and replacement.',
-      ID_CARD_BACK_SIGNATORY,
       ID_CARD_BACK_SIGNATORY_OFFICE,
       ID_CARD_BACK_SIGNATORY_OFFICE_LONG,
     ].map((text) => json.indexOf(text));
@@ -93,7 +91,9 @@ describe('IdCardBack (AC1, AC2, AC6)', () => {
       color: IdCardColors.accent,
       textAlign: 'center',
     });
-    expect(screen.getByTestId('id-card-back-signatory-name')).toHaveStyle({ fontFamily: FontFamilies.cardSemiBold, color: IdCardColors.accent });
+    // id-card-4x6: the signatory's name is no longer shown, only the office.
+    expect(screen.queryByTestId('id-card-back-signatory-name')).toBeNull();
+    expect(screen.queryByText('Unique B. Enoc')).toBeNull();
     expect(screen.getByText(ID_CARD_BACK_SIGNATORY_OFFICE)).toHaveStyle({ fontFamily: FontFamilies.cardSemiBold, color: IdCardColors.text });
     expect(screen.getByText(ID_CARD_BACK_SIGNATORY_OFFICE_LONG)).toHaveStyle({ fontFamily: FontFamilies.cardItalic });
     // Bullets: left-aligned white text with white dots.

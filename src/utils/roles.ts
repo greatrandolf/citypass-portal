@@ -1,22 +1,37 @@
 /** Role helpers for routing, navigation and the User Accounts role checklist. Pure. */
 import type { Href } from 'expo-router';
 
-import { ACCOUNT_ROLES, type AccountRole, type ModuleRole } from '@/services/auth';
+import { MODULE_ENABLED } from '@/constants/modules';
+import { ACCOUNT_ROLES, MODULE_ROLES, type AccountRole, type ModuleRole } from '@/services/auth';
 
 export const ROLE_LABELS: Record<AccountRole, string> = {
   officer: 'Officer',
   inspector: 'Inspector',
   streetSweeper: 'Street Sweepers',
   ccto: 'CCTO Personnel',
+  ciLocation: 'Credit Investigation Location',
   admin: 'Admin',
   superAdmin: 'Super Admin',
 };
 
 /** Module roles in checklist order. */
-export const CHECKLIST_MODULES: readonly ModuleRole[] = ['inspector', 'officer', 'streetSweeper', 'ccto'];
+export const CHECKLIST_MODULES: readonly ModuleRole[] = ['inspector', 'ciLocation', 'officer', 'streetSweeper', 'ccto'];
 
-/** The two children of the "Vendor Management" parent checkbox. */
-export const VENDOR_ROLES: readonly ModuleRole[] = ['inspector', 'officer'];
+/** The children of the "Vendor Management" parent checkbox. */
+export const VENDOR_ROLES: readonly ModuleRole[] = ['inspector', 'ciLocation', 'officer'];
+
+/**
+ * Whether the portal shows `role` (badges, labels, the role checklist): the tiers always; a module
+ * only while its switch in `@/constants/modules` is on. Hidden roles stay on the account.
+ */
+export function isRoleVisible(role: AccountRole): boolean {
+  return (MODULE_ROLES as readonly AccountRole[]).includes(role) ? MODULE_ENABLED[role as ModuleRole] : true;
+}
+
+/** The checklist modules the portal shows, in checklist order (`CHECKLIST_MODULES` itself never changes). */
+export function visibleChecklistModules(): ModuleRole[] {
+  return CHECKLIST_MODULES.filter(isRoleVisible);
+}
 
 export function hasRole(roles: readonly AccountRole[] | null | undefined, role: AccountRole): boolean {
   return !!roles?.includes(role);
@@ -24,19 +39,22 @@ export function hasRole(roles: readonly AccountRole[] | null | undefined, role: 
 
 /**
  * Where a signed-in user lands: officers → Vendor Management, admins → User Accounts, street
- * sweeper staff → Street Sweepers, else the placeholder home.
+ * sweeper staff → Street Sweepers (only while that module is on), else the placeholder home.
  */
 export function landingPath(roles: readonly AccountRole[] | null | undefined): Href {
   if (hasRole(roles, 'officer')) return '/vendors';
   if (hasRole(roles, 'admin')) return '/accounts';
-  if (hasRole(roles, 'streetSweeper')) return '/street-sweepers';
+  if (MODULE_ENABLED.streetSweeper && hasRole(roles, 'streetSweeper')) return '/street-sweepers';
   return '/home';
 }
 
-/** The roles to show as badges: a Super Admin (who holds every role) shows one "Super Admin". */
+/**
+ * The roles to show as badges: a Super Admin (who holds every role) shows one "Super Admin".
+ * Roles of hidden modules are left out (an account with only hidden roles shows none).
+ */
 export function displayRoles(roles: readonly AccountRole[]): AccountRole[] {
   if (roles.includes('superAdmin')) return ['superAdmin'];
-  return ACCOUNT_ROLES.filter((r) => roles.includes(r));
+  return ACCOUNT_ROLES.filter((r) => roles.includes(r) && isRoleVisible(r));
 }
 
 /** "Officer · Admin" style label, in a stable order (a Super Admin is just "Super Admin"). */
@@ -62,8 +80,8 @@ export function expandRoles(roles: readonly AccountRole[]): AccountRole[] {
 }
 
 /**
- * The parent "Vendor Management" box: checked with both children, mixed with one, else unchecked.
- * It always reflects both children, even when one of them is disabled.
+ * The parent "Vendor Management" box: checked with every child, mixed with some, else unchecked.
+ * It always reflects every child, even when some of them are disabled.
  */
 export function roleTreeState(roles: readonly AccountRole[]): boolean | 'mixed' {
   const count = VENDOR_ROLES.filter((r) => roles.includes(r)).length;
@@ -73,7 +91,7 @@ export function roleTreeState(roles: readonly AccountRole[]): boolean | 'mixed' 
 
 /**
  * Checking the parent selects its ENABLED children; unchecking clears them. Disabled children and
- * other roles are kept as they are. `enabled` defaults to both children.
+ * other roles are kept as they are. `enabled` defaults to every child.
  */
 export function toggleVendorParent(
   roles: readonly AccountRole[],

@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { Colors } from '@/constants/theme';
 import type { Vendor } from '@/services';
 
 import { TEST_VENDORS } from '../../../../../jest/fakes';
 import {
   ASSOCIATION_FILTER_LABEL,
   BatchQueue,
+  DEACTIVATED_LABEL,
+  deactivatedSkippedText,
   EMPTY_QUEUE_TEXT,
   hiddenSelectedText,
   noMatchText,
@@ -66,7 +69,9 @@ describe('BatchQueue', () => {
     await render(<BatchQueue {...props({ windowWidth: 375 })} />);
     expect(screen.getByText('Select all')).toBeOnTheScreen();
     expect(screen.queryByText('Action')).toBeNull();
-    expect(screen.getAllByText('ID & QR')).toHaveLength(4);
+    // The ID & QR column is gone (vendor-deactivate AC1); the ID is in the row editor instead.
+    expect(screen.queryByText('ID & QR')).toBeNull();
+    expect(screen.getAllByText('Expiry')).toHaveLength(4);
     expect(screen.getAllByRole('checkbox', { name: /^Select Vendor/ })).toHaveLength(4);
     expect(screen.getAllByRole('button', { name: /^Edit Vendor/ })).toHaveLength(4);
     // Rows preview on press / Edit; photos are added in the row editor (QS5).
@@ -76,7 +81,8 @@ describe('BatchQueue', () => {
 
   it('uses the table header at 640 px and above', async () => {
     await render(<BatchQueue {...props()} />);
-    for (const h of ['Vendor', 'ID & QR', 'Expiry', 'Action']) expect(screen.getByText(h)).toBeOnTheScreen();
+    for (const h of ['All Vendors', 'Expiry', 'Action']) expect(screen.getByText(h)).toBeOnTheScreen();
+    expect(screen.queryByText('ID & QR')).toBeNull();
   });
 
   it('select all reports intent from the tri-state (AC26)', async () => {
@@ -776,5 +782,120 @@ describe('BatchQueue association filter (association-filter-tabs, Revision 2)', 
     await fireEvent.press(option('AS22'));
     expectChosen('AS22');
     expect(rowCount()).toBe(1);
+  });
+});
+
+/** WCAG 2 contrast ratio of two `#RRGGBB` colours. */
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe('vendor-deactivate (AC1-AC3, AC7)', () => {
+  const list = () => {
+    const vs = vendors(4);
+    vs[1] = { ...vs[1], status: 'revoked', fullName: 'Vendor Two With A Very Long Full Name That Must Wrap Not Truncate' };
+    return vs;
+  };
+  const rowStyle = (id: string) => StyleSheet.flatten(screen.getByTestId(`queue-row-${id}`).props.style) ?? {};
+  const ID1 = 'CEB-VND-2026-0001';
+  const ID2 = 'CEB-VND-2026-0002';
+
+  it('the deactivated row is light red rgb(255, 218, 214) with dark red text in both themes, at least 4.5:1 (AC12)', () => {
+    for (const palette of [Colors.light, Colors.dark]) {
+      expect(palette.deactivatedRow).toBe('#FFDAD6');
+      expect(palette.deactivatedRowPressed).toBe('#FFC4BD');
+      expect(palette.onDeactivatedRow).toBe('#93000A');
+      expect(contrast(palette.deactivatedRow, palette.onDeactivatedRow)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(palette.deactivatedRowPressed, palette.onDeactivatedRow)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each([
+    ['light', Colors.light, '#FFDAD6'],
+    ['dark', Colors.dark, '#93000A'],
+  ] as const)('%s theme: every text colour in the deactivated editor is at least 4.5:1 on it (AC10)', (_, palette, editor) => {
+    expect(palette.deactivatedEditor).toBe(editor);
+    // Labels, headings, helper / warning / error text and the text button sit on the editor background.
+    for (const role of ['onSurface', 'onSurfaceVariant', 'primary', 'error', 'warning'] as const) {
+      expect([role, contrast(palette.deactivatedEditor, palette[role]) >= 4.5]).toEqual([role, true]);
+    }
+  });
+
+  it.each([1024, 375])('no ID column at %i px; long names wrap without a line limit (AC1)', async (windowWidth) => {
+    await render(<BatchQueue {...props({ vendors: list(), windowWidth })} />);
+    expect(screen.queryByText('ID & QR')).toBeNull();
+    expect(screen.queryByText(ID1)).toBeNull();
+    const name = screen.getByTestId(`queue-name-${ID2}`);
+    expect(name).toHaveTextContent('Vendor Two With A Very Long Full Name That Must Wrap Not Truncate');
+    expect(name.props.numberOfLines).toBeUndefined();
+  });
+
+  it.each([1024, 375])('at %i px, Deactivate replaces the Edit toggle only on checked, active rows and reports the ID (AC2, AC11)', async (windowWidth) => {
+    const onDeactivate = jest.fn();
+    await render(<BatchQueue {...props({ vendors: list(), selectedIds: new Set([ID1, ID2]), onDeactivate, windowWidth })} />);
+    expect(screen.getByTestId(`deactivate-${ID1}`)).toBeOnTheScreen();
+    expect(screen.queryByTestId(`edit-toggle-${ID1}`)).toBeNull(); // checked + active: Deactivate in place of Edit
+    expect(screen.queryByTestId(`deactivate-${ID2}`)).toBeNull(); // checked but deactivated
+    expect(screen.queryByTestId(`edit-toggle-${ID2}`)).toBeNull(); // deactivated: no Edit (Amendment E)
+    expect(screen.queryByTestId('deactivate-CEB-VND-2026-0003')).toBeNull(); // active but unchecked
+    expect(screen.getByTestId('edit-toggle-CEB-VND-2026-0003')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Deactivate Vendor 1' }));
+    expect(onDeactivate).toHaveBeenCalledWith(ID1);
+  });
+
+  it.each([1024, 375])(
+    'at %i px, a deactivated row has no Edit toggle; checked, it shows an orange check-icon Restore (AC15)',
+    async (windowWidth) => {
+      const onRestore = jest.fn();
+      const { rerender } = await render(<BatchQueue {...props({ vendors: list(), onRestore, windowWidth })} />);
+      // Unchecked deactivated row: no action at all.
+      expect(screen.queryByTestId(`edit-toggle-${ID2}`)).toBeNull();
+      expect(screen.queryByTestId(`restore-${ID2}`)).toBeNull();
+      expect(screen.getByTestId(`edit-toggle-${ID1}`)).toBeOnTheScreen();
+
+      await rerender(<BatchQueue {...props({ vendors: list(), onRestore, windowWidth, selectedIds: new Set([ID1, ID2]) })} />);
+      const restore = screen.getByRole('button', { name: `Restore ${list()[1].fullName}` });
+      expect(restore).toHaveProp('testID', `restore-${ID2}`);
+      expect(screen.queryByTestId(`edit-toggle-${ID2}`)).toBeNull();
+      expect(screen.queryByTestId(`restore-${ID1}`)).toBeNull(); // active rows never show Restore
+      // The tonal Button's orange (the former "Restore vendor"), a 32 px square.
+      expect(restore).toHaveStyle({ backgroundColor: Colors.light.secondaryContainer, width: 32, height: 32 });
+      await fireEvent.press(restore);
+      expect(onRestore).toHaveBeenCalledWith(ID2);
+    },
+  );
+
+  it('the Restore icon reaches at least 3:1 on its orange in both themes (AC15)', () => {
+    for (const palette of [Colors.light, Colors.dark]) {
+      expect(contrast(palette.secondaryContainer, palette.onSecondaryContainer)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('a deactivated row is medium red with white text and a "Deactivated" label; previewed stays visible (AC3)', async () => {
+    const { rerender } = await render(<BatchQueue {...props({ vendors: list() })} />);
+    expect(rowStyle(ID2).backgroundColor).toBe(Colors.light.deactivatedRow);
+    expect(rowStyle(ID1).backgroundColor).not.toBe(Colors.light.deactivatedRow);
+    expect(screen.getByTestId(`deactivated-label-${ID2}`)).toHaveTextContent(DEACTIVATED_LABEL);
+    expect(screen.queryByTestId(`deactivated-label-${ID1}`)).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId(`queue-name-${ID2}`).props.style).color).toBe(Colors.light.onDeactivatedRow);
+
+    await rerender(<BatchQueue {...props({ vendors: list(), previewId: ID2 })} />);
+    expect(rowStyle(ID2).backgroundColor).toBe(Colors.light.deactivatedRow); // previewed keeps the base red; the white bar marks it
+    expect(String(rowStyle(ID2).boxShadow)).toContain(Colors.light.onDeactivatedRow);
+  });
+
+  it('Print Selected skips selected deactivated vendors, with a note (AC7)', async () => {
+    await render(<BatchQueue {...props({ vendors: list(), selectedIds: new Set([ID1, ID2]) })} />);
+    expect(screen.getByTestId('print-selected')).toHaveTextContent('Print Selected (1)');
+    expect(screen.getByTestId('deactivated-skipped')).toHaveTextContent(deactivatedSkippedText(1));
+    expect(deactivatedSkippedText(2)).toBe("2 selected vendors are deactivated and won't be printed.");
   });
 });

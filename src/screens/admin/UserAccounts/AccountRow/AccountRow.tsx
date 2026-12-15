@@ -12,6 +12,9 @@ import { displayRoles, ROLE_LABELS } from '@/utils/roles';
 
 import { styles } from './styles';
 
+/** An account whose only roles are hidden modules (or none): one neutral badge instead of none. */
+export const NO_PORTAL_ROLE_LABEL = 'No portal role';
+
 const STATUS_VARIANTS: Record<AccountStatus, BadgeVariant> = {
   pending: 'warning',
   'activation-expired': 'error',
@@ -32,6 +35,7 @@ export type AccountRowProps = {
 export function AccountRow({ account, isSelf, onEdit, onRegenerate, onSetActive }: AccountRowProps) {
   const theme = useTheme();
   const device = account.enrolledDevice;
+  const roles = displayRoles(account.roles);
   return (
     <View
       style={[styles.root, { backgroundColor: theme.surfaceContainerLowest, borderColor: theme.outlineVariant }]}
@@ -51,9 +55,16 @@ export function AccountRow({ account, isSelf, onEdit, onRegenerate, onSetActive 
           {account.email}
         </Text>
         <View style={styles.badges}>
-          {displayRoles(account.roles).map((r) => (
-            <Badge key={r} label={ROLE_LABELS[r]} accessibilityLabel={`Role: ${ROLE_LABELS[r]}`} />
-          ))}
+          {roles.length > 0 ? (
+            roles.map((r) => <Badge key={r} label={ROLE_LABELS[r]} accessibilityLabel={`Role: ${ROLE_LABELS[r]}`} />)
+          ) : (
+            <Badge
+              label={NO_PORTAL_ROLE_LABEL}
+              variant="neutral"
+              accessibilityLabel="Role: none in the portal"
+              testID={`account-no-portal-role-${account.uid}`}
+            />
+          )}
         </View>
         {device ? (
           <View style={styles.device}>

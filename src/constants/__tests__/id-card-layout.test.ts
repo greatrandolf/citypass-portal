@@ -9,6 +9,9 @@ import {
   NAME_MAX_PT,
   NAME_MIN_PT,
   nameWidthMm,
+  PRINT_CARD_HEIGHT_MM,
+  PRINT_CARD_SCALE,
+  PRINT_CARD_WIDTH_MM,
   ptToMm,
   CSS_PX_PER_MM,
   sealInsetPx,
@@ -53,17 +56,22 @@ const LONG_NAMES = [
 ];
 
 describe('id-card-layout', () => {
-  it('is a CR80 portrait face', () => {
-    expect(CARD_WIDTH_MM).toBe(54);
+  it('is a 100 x 150 mm portrait face (id-card-4x6): the CR80 design height, widened to 2:3', () => {
     expect(CARD_HEIGHT_MM).toBe(85.6);
-    expect(CARD_ASPECT_RATIO).toBeCloseTo(54 / 85.6, 10);
+    expect(CARD_ASPECT_RATIO).toBeCloseTo(4 / 6, 10);
+    expect(CARD_WIDTH_MM).toBeCloseTo(85.6 * (2 / 3), 10);
+    expect(PRINT_CARD_WIDTH_MM).toBeCloseTo(100, 10);
+    expect(PRINT_CARD_HEIGHT_MM).toBeCloseTo(150, 10);
+    // The printed face is the design face scaled up uniformly, to exactly 100 x 150 mm.
+    expect(CARD_WIDTH_MM * PRINT_CARD_SCALE).toBeCloseTo(100, 10);
+    expect(CARD_HEIGHT_MM * PRINT_CARD_SCALE).toBeCloseTo(150, 10);
   });
 
-  it('maps 54 mm to the card width in px (cardScale) and pt to mm', () => {
+  it('maps the card width in mm to the card width in px (cardScale) and pt to mm', () => {
     for (const width of [280, 360, 420]) {
       expect(cardScale(width) * CARD_WIDTH_MM).toBeCloseTo(width, 10);
     }
-    expect(cardScale(270)).toBe(5);
+    expect(cardScale(CARD_WIDTH_MM * 5)).toBeCloseTo(5, 10);
     expect(ptToMm(10)).toBeCloseTo(3.528, 10);
   });
 
@@ -101,21 +109,42 @@ describe('id-card-layout', () => {
   });
 
   it('keeps the pre-feature front proportions and fits the stack in the CR80 height', () => {
-    expect(F.photoSize).toBe(24);
+    expect(F.photoSize).toBe(23);
+    // Revision 12: the 2 mm the photo grew came out of the gaps above and below it.
+    expect(F.heroGap + F.photoSize + F.identityTop).toBe(1.25 + 21 + 3.5);
     expect(F.qrSize).toBe(16);
-    expect(F.sealSize).toBe(8);
+    // Revision 13-17: two 10.5 mm logos, 0.75 mm above centre, in a header that keeps the one-logo 15 mm height.
+    expect(F.sealSize).toBe(10.5);
+    expect(F.sealDrop).toBe(-0.75);
+    expect((F.headerHeight - F.sealSize) / 2 + F.sealDrop).toBeGreaterThanOrEqual(0);
+    expect(F.titlePt).toBe(7.25);
+    // The lowered logo still ends inside the header.
+    expect((F.headerHeight + F.sealSize) / 2 + F.sealDrop).toBeLessThanOrEqual(F.headerHeight);
+    expect(F.headerHeight).toBe(15);
     // Header, photo, a 2-line name, the other details, divider and the footer fit 85.6 mm.
     const pt = (size: number, lineHeight: number) => ptToMm(size) * lineHeight;
-    const header = Math.max(F.sealSize, 3 * pt(F.titlePt, F.titleLineHeight));
+    expect(Math.max(F.sealSize, 3 * pt(F.titlePt, F.titleLineHeight))).toBeLessThanOrEqual(F.headerHeight);
+    const header = F.headerHeight;
+    // Both logos mirror each other, and the middle leaves room for the 3-line title.
+    // OF AMBULANT VENDORS (~4.41 mm per pt in print) spans the space between the logos, zero gap.
+    const middle = CARD_WIDTH_MM - 2 * (F.padX - F.sealShiftLeft) - 2 * F.sealSize;
+    expect(4.41 * F.titlePt).toBeLessThanOrEqual(middle + 0.1);
     const identity =
       pt(F.idPt, F.detailLineHeight) +
       2 * pt(NAME_MAX_PT, F.nameLineHeight) +
       pt(F.associationPt, F.detailLineHeight) +
       pt(F.businessPt, F.detailLineHeight) +
       3 * F.identityGap;
-    const footer = F.footerTop + F.qrSize + 2 * F.qrTilePadding;
+    // Revision 9: a tighter QR tile (0.6 mm padding) raised 0.8 mm; the text beside it stays shorter.
+    const footer = F.footerTop + F.qrSize + 2 * F.qrTilePadding + F.qrBottom;
     const total = F.padTop + header + F.heroGap + F.photoSize + F.identityTop + identity + F.dividerTop + F.dividerHeight + footer + F.padBottom;
     expect(total).toBeLessThan(CARD_HEIGHT_MM);
+    // Worst case (id-card-4x6 Revisions 6-9; Revision 9 keeps the Revision 8 height): a 2-line name AND a 2-line association. Rendered in Chromium
+    // it fits with ~0.2 design mm free (1.36 px at print size, Revisions 8-9); this formula counts full line boxes
+    // and comes out ~0.24 mm taller than the render, hence the small tolerance. Any further vertical
+    // growth breaks it, so a spacing increase needs a matching cut elsewhere.
+    const worst = total + pt(F.associationPt, F.detailLineHeight);
+    expect(worst).toBeLessThanOrEqual(CARD_HEIGHT_MM + 0.1);
     // The navy fade covers only the lower part, with a short ramp (Revision 6).
     expect(F.fadeStart).toBeGreaterThanOrEqual(0.4);
     expect(F.fadeRampEnd).toBeGreaterThan(F.fadeStart);
@@ -134,6 +163,6 @@ describe('id-card-layout', () => {
       expect(Number.isInteger(inset)).toBe(true);
       expect(Math.abs(inset - (F.sealRing + F.sealPadding) * pxPerMm)).toBeLessThanOrEqual(0.5);
     }
-    expect(sealInsetPx(CSS_PX_PER_MM)).toBe(3);
+    expect(sealInsetPx(CSS_PX_PER_MM)).toBe(2);
   });
 });

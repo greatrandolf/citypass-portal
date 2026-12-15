@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { ID_CARD_FRONT_BACKGROUND } from '@/constants/id-card-assets';
+import { ID_CARD_FRONT_BACKGROUND, ID_CARD_LOGO, ID_CARD_SEAL } from '@/constants/id-card-assets';
 import {
   CARD_ASPECT_RATIO,
+  CARD_WIDTH_MM,
   cardScale,
   FRONT_FADE_STOPS,
   IdCardFrontLayout as F,
@@ -14,7 +15,7 @@ import {
 import { FontFamilies, IdCardColors } from '@/constants/theme';
 import { createQrMatrix, qrPathData } from '@packages/ui/QrCode';
 
-import { ID_CARD_ISSUER, ID_CARD_ISSUER_TITLE, ID_CARD_TITLE, IdCard, QR_PENDING_SAVE_TEXT, QR_PLACEHOLDER_TEXT } from '..';
+import { ID_CARD_ISSUER, ID_CARD_ISSUER_TITLE, ID_CARD_TITLE, ID_CARD_TITLE_LINES, IdCard, QR_PENDING_SAVE_TEXT, QR_PLACEHOLDER_TEXT } from '..';
 
 /** Signed-token shaped QR text (not a valid signature; the card only encodes it). */
 const TOKEN = 'CP1.eyJ2IjoxLCJpZCI6IkNFQi1WTkQtMjAyNi0wNDE4In0.c2lnbmF0dXJl';
@@ -35,7 +36,7 @@ const data = {
 
 const layout = (width: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height: width / CARD_ASPECT_RATIO } } });
 
-/** Every text-shadowed element must use the card's dark shadow. */
+/** Every text-shadowed element except the title (white shadow, Revision 3) must use the card's dark shadow. */
 const SHADOW = {
   textShadowColor: IdCardColors.textShadow,
   textShadowOffset: { width: 0, height: 1 },
@@ -46,6 +47,8 @@ describe('IdCard (front)', () => {
   it('shows the fixed text, the vendor details, initials and the QR', async () => {
     await render(<IdCard data={data} />);
     expect(ID_CARD_TITLE).toBe('CEBU CITY FEDERATION OF AMBULANT VENDORS ASSOCIATION');
+    // Revision 11: fixed line breaks.
+    expect(ID_CARD_TITLE_LINES).toEqual(['CEBU CITY FEDERATION', 'OF AMBULANT VENDORS', 'ASSOCIATION']);
     expect(ID_CARD_ISSUER).toBe('Nestor Dionson Archival');
     expect(ID_CARD_ISSUER).not.toContain('Sr.');
     expect(ID_CARD_ISSUER_TITLE).toBe('Cebu City Mayor');
@@ -75,9 +78,9 @@ describe('IdCard (front)', () => {
     expect(background).toHaveProp('contentPosition', expect.objectContaining({ top: 0 }));
     // The fade starts at the photo's lower edge, so the seal, title and photo show untouched.
     expect(F.fadeStart).toBeGreaterThanOrEqual(0.4);
-    expect(screen.getByTestId('id-card-fade')).toHaveStyle({ position: 'absolute', top: '44%', bottom: 0 });
+    expect(screen.getByTestId('id-card-fade')).toHaveStyle({ position: 'absolute', top: '44.5%', bottom: 0 });
     // Fallback color while the image is missing, so white text stays legible.
-    expect(screen.getByTestId('card')).toHaveStyle({ backgroundColor: IdCardColors.frontBase, aspectRatio: 54 / 85.6 });
+    expect(screen.getByTestId('card')).toHaveStyle({ backgroundColor: IdCardColors.frontBase, aspectRatio: 4 / 6 });
   });
 
   it('has no full-card tint on the front: only the lower part is darkened by the fade (Revision 6)', async () => {
@@ -93,17 +96,17 @@ describe('IdCard (front)', () => {
   });
 
   it('ramps the dark navy fade quickly from transparent to dark just above the ID NO line (Revision 6)', async () => {
-    // Transparent at 44% of the card height (the photo's lower edge), 0.6 at 47% (just above the
-    // ID NO line, measured at ~47.5%), then 0.7 at the bottom edge.
-    expect(F.fadeStart).toBe(0.44);
-    expect(F.fadeRampEnd).toBe(0.47);
+    // Transparent at 44.5% of the card height (the photo's lower edge, ~44.7% since Revision 7), 0.6 at
+    // 48.8% (just above the ID NO line, ~49.4%), then 0.7 at the bottom edge.
+    expect(F.fadeStart).toBe(0.445);
+    expect(F.fadeRampEnd).toBe(0.488);
     expect(F.fadeRampOpacity).toBe(0.6);
     expect(F.fadeOpacity).toBe(0.7);
     expect(F.fadeRampEnd - F.fadeStart).toBeLessThanOrEqual(0.05);
     expect(IdCardColors.fade).toBe('#00274A');
     expect(FRONT_FADE_STOPS).toEqual([
       { offset: 0, opacity: 0 },
-      { offset: 0.0536, opacity: 0.6 },
+      { offset: 0.0775, opacity: 0.6 },
       { offset: 1, opacity: 0.7 },
     ]);
     // The bottom edge stays at most ~72% navy (the Revision 5 cap).
@@ -123,7 +126,7 @@ describe('IdCard (front)', () => {
     }
     expect(stops).toEqual([
       [0, '#00274A', 0],
-      [0.0536, '#00274A', 0.6],
+      [0.0775, '#00274A', 0.6],
       [1, '#00274A', 0.7],
     ]);
   });
@@ -132,7 +135,7 @@ describe('IdCard (front)', () => {
     const { toJSON } = await render(<IdCard data={data} />);
     const json = JSON.stringify(toJSON());
     const order = [
-      ID_CARD_TITLE,
+      ID_CARD_TITLE_LINES.join('\\n'),
       '"ID NO:"',
       'CEB-VND-2026-0418',
       'ALPHA TESTVENDOR',
@@ -181,6 +184,9 @@ describe('IdCard (front)', () => {
       const qr = StyleSheet.flatten(screen.getByTestId('id-card-qr-tile').props.style);
       expect(photo).toMatchObject({ width: F.photoSize * scale, borderColor: IdCardColors.accent, borderWidth: F.photoBorder * scale });
       expect(qr).toMatchObject({ backgroundColor: IdCardColors.qrTile, padding: F.qrTilePadding * scale });
+      // Revision 9: a tighter tile raised 0.8 mm; Revision 10: the footer text's bottom aligns with the tile's.
+      expect(qr.marginBottom).toBeCloseTo(F.qrBottom * scale);
+      expect(StyleSheet.flatten(screen.getByTestId('id-card-signatory').props.style).paddingBottom).toBeCloseTo((F.qrBottom + F.metaBottom) * scale);
     }
   });
 
@@ -207,21 +213,54 @@ describe('IdCard (front)', () => {
     }
   });
 
+  it('shows the City seal on the left, the CCFAVA name in the middle and the CCFAVA logo on the right (Revision 13)', async () => {
+    await render(<IdCard data={data} testID="card" />);
+    const seal = screen.getByTestId('id-card-city-seal');
+    const logo = screen.getByTestId('id-card-logo');
+    expect(seal).toHaveProp('source', expect.arrayContaining([ID_CARD_SEAL]));
+    expect(logo).toHaveProp('source', expect.arrayContaining([ID_CARD_LOGO]));
+    expect(screen.getByTestId('id-card-seal').children[0]).toBe(seal);
+    expect(screen.getByTestId('id-card-logo-ring').children[0]).toBe(logo);
+    const header = screen.getByTestId('id-card-header');
+    expect(header.children.map((n) => (typeof n === 'object' ? n.props.testID : n))).toEqual(['id-card-seal', 'id-card-title', 'id-card-logo-ring']);
+    // Revision 15: the title is absolutely centred across the header.
+    expect(StyleSheet.flatten(screen.getByTestId('id-card-title').props.style)).toMatchObject({ textAlign: 'center', position: 'absolute', left: 0, right: 0 });
+    // Both rings are the same size and mirrored into the side padding.
+    const left = StyleSheet.flatten(screen.getByTestId('id-card-seal').props.style);
+    const right = StyleSheet.flatten(screen.getByTestId('id-card-logo-ring').props.style);
+    expect(right.width).toBe(left.width);
+    expect(right.height).toBe(left.height);
+    expect(right.marginRight).toBe(left.marginLeft);
+    // Revision 17: both logos sit higher by the same amount.
+    expect(left.top).toBeLessThan(0);
+    expect(right.top).toBe(left.top);
+  });
+
   it('scales every font with the card width, like the printed card', async () => {
     await render(<IdCard data={data} testID="card" />);
     await act(async () => {
-      fireEvent(screen.getByTestId('card'), 'layout', layout(270));
+      fireEvent(screen.getByTestId('card'), 'layout', layout(CARD_WIDTH_MM * 5));
     });
-    // 270 px / 54 mm = 5 px per mm.
+    // CARD_WIDTH_MM * 5 px wide = 5 px per mm.
     expect(screen.getByTestId('id-card-issuer')).toHaveStyle({ fontSize: ptToMm(F.issuerPt) * 5 });
     expect(screen.getByTestId('id-card-association')).toHaveStyle({ fontSize: ptToMm(F.associationPt) * 5 });
     expect(screen.getByTestId('id-card-name')).toHaveStyle({ fontSize: ptToMm(NAME_MAX_PT) * 5 });
   });
 
+  it('shows the title near-black and extra bold with a wide white glow (id-card-4x6 Revisions 3-4)', async () => {
+    await render(<IdCard data={data} />);
+    const title = screen.getByTestId('id-card-title');
+    expect(title).toHaveStyle({
+      color: '#0B1424',
+      fontFamily: FontFamilies.displayExtraBold,
+      textShadowColor: 'rgba(255, 255, 255, 0.95)',
+      textShadowRadius: 8,
+    });
+  });
+
   it('gives every white or gold text the dark text shadow', async () => {
     await render(<IdCard data={data} />);
     for (const id of [
-      'id-card-title',
       'id-card-id',
       'id-card-name',
       'id-card-association',

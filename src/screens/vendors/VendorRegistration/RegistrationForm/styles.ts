@@ -12,6 +12,7 @@ export const styles = StyleSheet.create({
     gap: Spacing.smd,
   },
   headerText: { flexShrink: 1, minWidth: 0 },
+  idPreview: { alignItems: 'flex-end', gap: Spacing.xs },
   idChip: {
     paddingHorizontal: Spacing.smd,
     paddingVertical: Spacing.xs,

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CityPass Cebu — User Guide &amp; Troubleshooting</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1b2433; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1, h2, h3 { color: #0b2545; line-height: 1.25; }
+  h1 { font-size: 22pt; margin: 0 0 4mm; }
+  h2 { font-size: 15pt; margin: 9mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #f5a623; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; page-break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ol, ul { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  .part { page-break-before: always; }
+  .part-title { font-size: 9pt; letter-spacing: 0.12em; text-transform: uppercase; color: #8a5a00; font-weight: 700; margin-bottom: 1mm; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .kicker { font-size: 10pt; letter-spacing: 0.15em; text-transform: uppercase; color: #8a5a00; font-weight: 700; }
+  .cover h1 { font-size: 30pt; margin: 3mm 0 2mm; }
+  .cover .sub { font-size: 14pt; color: #36465f; margin-bottom: 10mm; }
+  .cover .meta { font-size: 10pt; color: #5b6b82; border-top: 1px solid #d5dbe5; padding-top: 4mm; }
+  .toc { columns: 2; column-gap: 10mm; font-size: 10pt; }
+  .toc div { break-inside: avoid; margin-bottom: 1mm; }
+  .toc b { color: #0b2545; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 4mm; font-size: 9.6pt; page-break-inside: auto; }
+  th, td { border: 1px solid #d5dbe5; padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #eef2f7; color: #0b2545; }
+  tr { page-break-inside: avoid; }
+  .tip, .warn { border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 2mm 0 4mm; page-break-inside: avoid; }
+  .tip { background: #eef7ee; border-left: 4px solid #2e7d32; }
+  .warn { background: #fff5e6; border-left: 4px solid #f5a623; }
+  .btn { display: inline-block; font-weight: 600; border: 1px solid #b8c2d1; border-radius: 1.2mm; padding: 0 1.5mm; background: #f7f9fc; font-size: 9.4pt; white-space: nowrap; }
+  figure { margin: 2mm 0 5mm; page-break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; max-height: 105mm; border: 1px solid #d5dbe5; border-radius: 2mm; }
+  .phones { display: flex; gap: 6mm; justify-content: center; margin: 2mm 0 5mm; page-break-inside: avoid; }
+  .phones figure { width: 50mm; margin: 0; }
+  .phones img { width: 100%; max-height: none; border-radius: 3mm; }
+  figcaption { font-size: 8.8pt; color: #5b6b82; margin-top: 1.5mm; }
+  .ok { color: #2e7d32; font-weight: 700; }
+  .amber { color: #a86400; font-weight: 700; }
+  .bad { color: #c62828; font-weight: 700; }
+  .small { font-size: 9pt; color: #5b6b82; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9pt; background: #f1f3f7; padding: 0 1mm; border-radius: 1mm; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="kicker">Cebu City Hall · Office of the City Market Administrator</div>
+  <h1>CityPass Cebu</h1>
+  <div class="sub">User Guide &amp; Basic Troubleshooting<br>Officer Web Portal · Android Inspector App</div>
+  <div class="meta">
+    Version 1.0 · December 2026<br>
+    Web portal: <b>https://cebu.citypass.ph</b><br>
+    Android app: <b>CityPass Verifier</b> (installed from the link your administrator sends)
+  </div>
+</section>
+
+<section class="part">
+  <h2 style="margin-top:0">Contents</h2>
+  <div class="toc">
+    <div><b>1. Overview</b></div>
+    <div><b>Part A — Officer Web Portal</b></div>
+    <div>A1. Signing in for the first time</div>
+    <div>A2. The portal screen</div>
+    <div>A3. Registering one vendor</div>
+    <div>A4. Importing an association list (Google XLS)</div>
+    <div>A5. Finding vendors</div>
+    <div>A6. Editing a vendor and their photo</div>
+    <div>A7. Printing ID cards</div>
+    <div>A8. Expiry status: Active, Expiring soon, Expired</div>
+    <div>A9. Deactivating and restoring a vendor</div>
+    <div>A10. Profile &amp; QR Pass View</div>
+    <div>A11. Inspection Reports</div>
+    <div>A12. User Accounts (administrators)</div>
+    <div><b>Part B — Android Inspector App</b></div>
+    <div>B1. Installing the app</div>
+    <div>B2. Activating your phone and creating a PIN</div>
+    <div>B3. Signing in with your PIN</div>
+    <div>B4. Checking a vendor ID</div>
+    <div>B5. What each result means</div>
+    <div>B6. Reporting an invalid ID</div>
+    <div>B7. Results and Account tabs</div>
+    <div><b>Part C — Basic Troubleshooting</b></div>
+    <div>C1. Web portal problems</div>
+    <div>C2. Android app problems</div>
+    <div>C3. Before you call for help</div>
+  </div>
+
+  <h2>1. Overview</h2>
+  <p>CityPass Cebu issues accreditation ID cards to market vendors and lets field inspectors check them on the spot.</p>
+  <table>
+    <tr><th style="width:24%">Who</th><th style="width:26%">Uses</th><th>For</th></tr>
+    <tr><td>Officers (City Market office)</td><td>Officer Web Portal, in a web browser on a computer</td><td>Registering and importing vendors, printing ID cards, editing, deactivating and restoring vendors, reading inspection reports.</td></tr>
+    <tr><td>Inspectors (field)</td><td>CityPass Verifier app on an Android phone</td><td>Scanning the QR code on a vendor's ID card, checking the printed details, and reporting invalid IDs with a photo.</td></tr>
+    <tr><td>Administrators</td><td>Officer Web Portal → User Accounts</td><td>Creating staff accounts, choosing what each person can do, and sending activation links and QR codes.</td></tr>
+  </table>
+  <div class="tip"><b>Tip:</b> Use an up-to-date Google Chrome or Microsoft Edge on the computer. The portal works in other browsers, but printing is tested in Chrome.</div>
+</section>
+
+<!-- ======================= PART A ======================= -->
+<section class="part">
+  <div class="part-title">Part A</div>
+  <h1>Officer Web Portal</h1>
+
+  <h2>A1. Signing in for the first time</h2>
+  <ol>
+    <li>Your administrator creates your account and sends you an <b>activation link</b>.</li>
+    <li>Open the link in a web browser and choose a password (<b>10 characters or more</b>).</li>
+    <li>You will see “Your password is set. Sign in with your email and new password.”</li>
+    <li>Go to <b>https://cebu.citypass.ph</b>, enter your email and password, and press <span class="btn">Sign in</span>.</li>
+  </ol>
+  <div class="warn">An activation link works <b>once</b> and expires after <b>24 hours</b>. If it has expired or was already used, ask your administrator to press <span class="btn">Regenerate</span> and send you the new link.</div>
+
+  <h2>A2. The portal screen</h2>
+  <ul>
+    <li><b>Left sidebar</b>: the modules you are allowed to use, e.g. <i>Vendor Management</i> with <i>Registration &amp; Issuance</i>, <i>Profile &amp; QR Pass View</i> and <i>Inspection Reports</i>. Administrators also see <i>User Accounts</i>.</li>
+    <li><b>Top bar</b>: <span class="btn">Import Google XLS</span>, <span class="btn">Export Print Batch</span>, and your name (menu with Settings and Sign out).</li>
+    <li><b>Middle</b>: the vendor list (<i>Google XLS Batch Queue</i>), newest first.</li>
+    <li><b>Right</b>: the <i>Printable ID Card Preview</i> of the selected vendor, with its status (Active, Expiring Soon, Expired or Deactivated).</li>
+  </ul>
+  <figure><img src="img/vendor-list.png" alt="Vendor Registration and ID Issuance screen"><figcaption>Vendor Registration &amp; ID Issuance: the vendor list (middle) and the ID card preview (right). Test data shown.</figcaption></figure>
+
+  <h2>A3. Registering one vendor</h2>
+  <ol>
+    <li>Press <span class="btn">Add vendor</span>.</li>
+    <li>Fill in the form: full name, association, type of business, business address, contact number, and the details for the back of the card (emergency contact, etc.). The card preview updates as you type.</li>
+    <li>Add the vendor's photo with <span class="btn">Upload Photo</span> (optional; it can be added later).</li>
+    <li>Check the expiry date (default: one year from today).</li>
+    <li>Press <span class="btn">Generate QR &amp; Issue ID</span>. The vendor gets the next Vendor ID (for example <code>CEB-VND-2026-0418</code>) and a unique QR code.</li>
+  </ol>
+  <p class="small">The ID shown in the form is a <i>preview</i>. If another officer saves at the same moment, the system gives each vendor its own number and shows the real one after saving.</p>
+  <div class="tip"><b>Duplicates:</b> a vendor is refused as a duplicate only when <b>every</b> detail is the same as an existing vendor in that association. The same name with a different business type, address or association is allowed.</div>
+
+  <h2>A4. Importing an association list (Google XLS)</h2>
+  <ol>
+    <li>Press <span class="btn">Import Google XLS</span> in the top bar and choose the Excel / Google Sheets file (.xlsx).</li>
+    <li>Each sheet is one association. The sheet title tells the system which association, for example:
+      <ul>
+        <li><code>(SAVE-A) SIDEWALK AREA VENDORS EMPOWERMENT - ASSOCIATION</code></li>
+        <li><code>(FFVA)</code> — code only</li>
+        <li><code>NAMASAJO</code> — one word, used as the code</li>
+      </ul></li>
+    <li>Large files are imported in batches (up to 10 sheets / 500 rows each). A progress bar shows <i>Batch 2 of 4 · 41%</i> and the button reads <i>Importing… 41%</i>. Keep the page open until it finishes.</li>
+    <li>When done, a summary shows how many vendors were imported and which rows were skipped and why (duplicates, missing details). Press <i>Show details</i> to see each skipped row; duplicates show which existing vendor they match, with a <span class="btn">View</span> link.</li>
+  </ol>
+  <figure><img src="img/import-progress.png" alt="Import progress"><figcaption>A large import in progress. Test data shown.</figcaption></figure>
+  <div class="warn">The limit is <b>10,000 rows per file</b>. Importing the same file twice is safe: the second time, every row is reported as a duplicate and nothing is created again.</div>
+
+  <h2>A5. Finding vendors</h2>
+  <ul>
+    <li><b>Search</b>: type part of a name or Vendor ID in <i>Search here</i>.</li>
+    <li><b>Association</b>: pick one in the <i>All associations</i> drop-down.</li>
+    <li><b>Status</b>: point the mouse at <i>All Vendors</i> in the list header to choose <i>All Vendors</i>, <i>Active Vendors</i> or <i>Deactivated Vendors</i>.</li>
+  </ul>
+  <figure><img src="img/status-filter.png" alt="Status filter"><figcaption>Hover over “All Vendors” to filter by status. Test data shown.</figcaption></figure>
+
+  <h2>A6. Editing a vendor and their photo</h2>
+  <ol>
+    <li>Press the arrow <span class="btn">⌄</span> on the vendor's row to open the editor (the card preview shows that vendor).</li>
+    <li>Change the details. <span class="btn">Save changes</span> becomes available once something changed.</li>
+    <li>To add or replace the photo, use the photo button in the editor.</li>
+    <li>Press <span class="btn">Save changes</span>. A short “Saved” message appears.</li>
+  </ol>
+  <p class="small">Changing the <b>expiry date</b> gives the card a new QR code when you save; print the card again. A deactivated vendor cannot be edited until it is restored (A9).</p>
+
+  <h2>A7. Printing ID cards</h2>
+  <ul>
+    <li><b>One card</b>: select the vendor and press the printer button on the <i>Printable ID Card Preview</i>.</li>
+    <li><b>Several cards</b>: tick the vendors' checkboxes, then <span class="btn">Print Selected (n)</span>. Deactivated vendors are skipped.</li>
+    <li><b>A whole batch</b>: <span class="btn">Export Print Batch</span> in the top bar.</li>
+  </ul>
+  <p>Each card prints on <b>100 × 150 mm</b> (4×6 in) paper: the front (City Seal, CCFAVA name and logo, photo, ID NO, name, association, business type, QR code) and then the back (emergency contact and ID terms of use).</p>
+  <div class="tip"><b>Printer settings:</b> paper size 100 × 150 mm (4×6), scale <b>100%</b> / “Actual size”, margins <b>None</b>, and turn <b>Background graphics</b> on.</div>
+
+  <h2>A8. Expiry status</h2>
+  <table>
+    <tr><th style="width:22%">Status</th><th>When</th></tr>
+    <tr><td class="ok">Active</td><td>The ID is valid and not close to its expiry date.</td></tr>
+    <tr><td class="amber">Expiring soon</td><td>IDs valid for more than one month: the last <b>10 days</b>. Shorter IDs: the last 30% of their validity (a 10-day ID shows it in its last <b>3 days</b>).</td></tr>
+    <tr><td class="bad">Expired</td><td>The expiry date has passed. The inspector app shows “Accreditation Expired”.</td></tr>
+  </table>
+
+  <h2>A9. Deactivating and restoring a vendor</h2>
+  <p><b>Deactivate</b> (e.g. the vendor left, or the card was misused):</p>
+  <ol>
+    <li>Tick the vendor's checkbox. A red <span class="btn">Deactivate</span> icon appears on the row.</li>
+    <li>Press it and confirm. The row turns red and shows <i>Deactivated</i>.</li>
+  </ol>
+  <p>When the card's QR is scanned, the inspector app and the public page show it as <b class="bad">Revoked</b>. Deactivated vendors cannot be edited or printed.</p>
+  <p><b>Restore</b>:</p>
+  <ol>
+    <li>Tick the deactivated vendor's checkbox. An orange <span class="btn">Restore</span> icon (person with a check mark) appears.</li>
+    <li>Press it and confirm. The row returns to normal and is unchecked. The <b>same QR code</b> works again; no reprint is needed.</li>
+  </ol>
+  <figure><img src="img/deactivated.png" alt="Deactivated vendor"><figcaption>A deactivated vendor (red row). Test data shown.</figcaption></figure>
+
+  <h2>A10. Profile &amp; QR Pass View</h2>
+  <p>Shows a vendor's full card (front and back), status, QR code and details on one page, e.g. to answer a question by phone. Open it from the sidebar or with the open-in-new button on the card preview.</p>
+  <figure><img src="img/pass-view.png" alt="Profile and QR Pass View"><figcaption>Profile &amp; QR Pass View. Test data shown.</figcaption></figure>
+
+  <h2>A11. Inspection Reports</h2>
+  <ol>
+    <li>Open <i>Inspection Reports</i> in the sidebar.</li>
+    <li>Pick a period: <i>Last 7 days</i>, <i>Last 30 days</i> or <i>Custom</i> (up to 31 days at a time). Use <span class="btn">Filters</span> to narrow by inspector and result.</li>
+    <li>Open a report to see the result, the inspector, time and place, the inspector's note, and the photo of the card.</li>
+    <li>Add your own note to record how the report was resolved.</li>
+  </ol>
+  <p class="small">At most the 500 most recent reports are listed for a period; narrow the dates to see older ones.</p>
+
+  <h2>A12. User Accounts (administrators)</h2>
+  <ol>
+    <li>Open <i>User Accounts</i> and press <span class="btn">Create account</span>.</li>
+    <li>Enter the person's name and email (they sign in with this email; it cannot be changed later) and tick their roles: <i>Officer</i>, <i>Inspector</i>, <i>Street Sweepers</i>, <i>CCTO Personnel</i>, <i>Admin</i>. Only a Super Admin can grant Admin.</li>
+    <li>Share the activation link shown (<span class="btn">Copy link</span> or share). For inspectors, the account also shows an <b>activation QR code</b> to scan with the Android app. The link is shown only once.</li>
+    <li>Lost or expired link, new phone, or locked PIN: press <span class="btn">Regenerate</span>. The old link stops working.</li>
+    <li>When someone leaves, use <span class="btn">Deactivate</span> on their account.</li>
+  </ol>
+</section>
+
+<!-- ======================= PART B ======================= -->
+<section class="part">
+  <div class="part-title">Part B</div>
+  <h1>Android Inspector App</h1>
+
+  <h2>B1. Installing the app</h2>
+  <ol>
+    <li>Open the install link your administrator sends on the Android phone and download <b>CityPass Verifier</b>.</li>
+    <li>If Android asks, allow installing apps from this source, then press Install.</li>
+    <li>Open the app and allow <b>camera</b> access (needed to scan) and, when asked, <b>location</b> (recorded with reports).</li>
+  </ol>
+
+  <h2>B2. Activating your phone and creating a PIN</h2>
+  <ol>
+    <li>Ask your administrator for your <b>activation QR code</b> (User Accounts in the web portal).</li>
+    <li>On the sign-in screen, tap <span class="btn">Activate account</span> (below the Sign in card).</li>
+    <li>Point the camera at the activation QR code on the administrator's screen. The app shows <i>Checking…</i> while it checks the code. If the camera cannot read it, paste the activation link in <i>Or paste the activation link</i> instead.</li>
+    <li><b>Create a 6-digit PIN</b>, then <b>Confirm your PIN</b> (enter the same 6 digits again). Easy PINs such as 000000 or 123456 are refused: “Choose a different PIN.”</li>
+    <li>Tap <span class="btn">Activate</span>. You are signed in and the Scanner opens. <span class="btn">Start over</span> lets you choose the PIN again.</li>
+  </ol>
+  <div class="phones">
+    <figure><img src="img/app-sign-in.jpg" alt="Sign-in screen: tap Activate account"><figcaption>Sign-in screen: tap Activate account</figcaption></figure>
+    <figure><img src="img/app-activate-scan.jpg" alt="Scanning the activation QR (details blurred)"><figcaption>Scanning the activation QR (details blurred)</figcaption></figure>
+    <figure><img src="img/app-confirm-pin.jpg" alt="Confirm your PIN, then tap Activate"><figcaption>Confirm your PIN, then tap Activate</figcaption></figure>
+  </div>
+  <div class="warn">One phone per account: activating a new phone switches off the old one. The activation QR works once and expires after 24 hours.</div>
+
+  <h2>B3. Signing in with your PIN</h2>
+  <p>On an activated phone, the sign-in screen shows a PIN pad: enter your 6-digit PIN. (The email and password form is one tap away, for accounts that also have a web password.) After <b>5 wrong PINs</b> the phone is locked (“Too many wrong PINs. Ask your administrator for a new activation QR.”); ask your administrator to <span class="btn">Regenerate</span> and activate again (B2).</p>
+
+  <h2>B4. Checking a vendor ID</h2>
+  <ol>
+    <li>Open the <b>Scanner</b> tab. Hold the phone over the card so the <b>whole card</b> is inside the dashed gold frame (“Fit the whole ID card inside the frame”). The QR corner of the card goes at the bottom right, where the frame shows a small QR mark. <i>Online check</i> and today's date at the bottom mean the app checks every ID against the live registry. The torch button is at the top right.</li>
+    <li>When the QR is read, the app zooms in so the card fills the frame, then photographs the card and reads the printed text. A progress bar shows which details have been read.</li>
+    <li>Hold still until the result opens (usually a few seconds).</li>
+    <li>If the card cannot be read: press <span class="btn">Try again</span>, or <span class="btn">Type the printed ID instead</span> and enter the Vendor ID printed on the card (e.g. <code>CEB-VND-2026-0418</code>).</li>
+    <li><span class="btn">Cancel / Scan again</span> discards the current scan.</li>
+  </ol>
+  <div class="tip"><b>Good scans:</b> flat card, no glare, enough light (use the torch button in the dark), hold 20–30 cm away and let the app zoom.</div>
+
+  <h2>B5. What each result means</h2>
+  <table>
+    <tr><th style="width:30%">Result</th><th>Meaning</th><th style="width:28%">What to do</th></tr>
+    <tr><td class="ok">Valid &amp; Registered ID</td><td>The printed card matches the official record and is active.</td><td>No action. <span class="btn">Scan Next ID</span>.</td></tr>
+    <tr><td class="amber">Accreditation Expired</td><td>The ID is genuine but its validity has lapsed (the app says how many days ago).</td><td>Advise renewal at the City Market office.</td></tr>
+    <tr><td class="bad">Pass Revoked</td><td>The City Market office has deactivated this vendor.</td><td>Vendor may not operate. Report if needed.</td></tr>
+    <tr><td class="bad">Unregistered / Not Found</td><td>No City Hall record matches the QR or Vendor ID.</td><td><span class="btn">Report Unregistered ID</span>.</td></tr>
+    <tr><td class="bad">Fake ID</td><td>The QR was not issued by CityPass or was altered.</td><td><span class="btn">Report Fake ID</span>.</td></tr>
+    <tr><td class="bad">Fake ID Card / QR Does Not Match Record</td><td>The printed details (ID, name, association, business type) do not match the QR's record — e.g. a copied QR on another card. Each checked detail is shown as <i>Matches</i> or <i>Does not match</i>.</td><td><span class="btn">Report Invalid ID</span>.</td></tr>
+  </table>
+
+  <h2>B6. Reporting an invalid ID</h2>
+  <ol>
+    <li>On the result, press the report button (<i>Report Invalid ID</i>, <i>Report Fake ID</i> or <i>Report Unregistered ID</i>).</li>
+    <li>The photo the app took of the card is attached (<span class="btn">View captured photo</span> to check it). Add a note for the investigation (optional).</li>
+    <li>Send it. The result shows <i>Reported</i>. If the photo cannot be sent, choose <span class="btn">Report without photo</span>.</li>
+  </ol>
+  <p>Reports appear for officers in <i>Inspection Reports</i> (A11).</p>
+
+  <h2>B7. Results and Account tabs</h2>
+  <div class="phones">
+    <figure><img src="img/app-scanner.jpg" alt="Scanner: fit the whole card in the frame"><figcaption>Scanner: fit the whole card in the frame</figcaption></figure>
+    <figure><img src="img/app-results.jpg" alt="Results: this session’s checks (names blurred)"><figcaption>Results: this session’s checks (names blurred)</figcaption></figure>
+    <figure><img src="img/app-account.jpg" alt="Account: your role and Sign out (details blurred)"><figcaption>Account: your role and Sign out (details blurred)</figcaption></figure>
+  </div>
+  <ul>
+    <li><b>Results</b> (“This session”): every ID you checked since signing in, newest first, with its result (Active Pass, Revoked, Fake ID Card, Fake ID…), Vendor ID and time. Tap one to open it again.</li>
+    <li><b>Account</b>: your name, email and role (e.g. Inspector), and <span class="btn">Sign out</span>. Signing out clears this session's scan results from the phone.</li>
+  </ul>
+</section>
+
+<!-- ======================= PART C ======================= -->
+<section class="part">
+  <div class="part-title">Part C</div>
+  <h1>Basic Troubleshooting</h1>
+
+  <h2>C1. Web portal problems</h2>
+  <table>
+    <tr><th style="width:32%">Problem / message</th><th>What to do</th></tr>
+    <tr><td>“Incorrect email or password.”</td><td>Check the email and password (Caps Lock off). Forgotten password: ask an administrator to <i>Regenerate</i> your activation link and set a new one.</td></tr>
+    <tr><td>“Too many attempts. Wait a moment and try again.”</td><td>Wait a few minutes before signing in again.</td></tr>
+    <tr><td>“This account is not authorized for the CityPass portal.” / no modules in the sidebar</td><td>Your account has no portal role or module yet. Ask an administrator to add one in User Accounts.</td></tr>
+    <tr><td>“This activation link has expired or was already used.”</td><td>Links work once, for 24 hours. Ask for a new one (<i>Regenerate</i>).</td></tr>
+    <tr><td>“Could not reach the server. Check your connection and try again.”</td><td>Check the internet connection, then reload the page (Ctrl+R / Cmd+R). If it continues for everyone, contact the system administrator with the time it happened.</td></tr>
+    <tr><td>Page looks old or broken after an update</td><td>Reload with Ctrl+Shift+R (Cmd+Shift+R on Mac) to load the latest version.</td></tr>
+    <tr><td>Import: sheet skipped / “no code”</td><td>Put the association in the sheet title: <code>(CODE) FULL NAME</code>, <code>(CODE)</code>, or one word such as <code>NAMASAJO</code>. Dates are not accepted as codes.</td></tr>
+    <tr><td>Import: rows skipped as duplicates</td><td>The vendor is already registered with exactly the same details in that association. Use <i>View</i> to open the existing vendor.</td></tr>
+    <tr><td>Import: file too large</td><td>Split the workbook so each file has at most 10,000 rows. Keep the page open during import.</td></tr>
+    <tr><td>“Many vendors are being registered right now. Please try again.”</td><td>Other officers are saving at the same time. Wait a few seconds and press save / import again; nothing was lost.</td></tr>
+    <tr><td>Cannot edit a vendor / no Edit arrow</td><td>The vendor is deactivated. Restore it first (A9).</td></tr>
+    <tr><td>Printed card too small, cut off, or without colours</td><td>Paper 100 × 150 mm, scale 100% (Actual size), margins None, Background graphics on. Print from Chrome.</td></tr>
+    <tr><td>Card shows “QR is generated when the ID is issued”</td><td>The vendor has not been issued yet, or the expiry date was changed and not saved. Save, then print.</td></tr>
+  </table>
+
+  <h2>C2. Android app problems</h2>
+  <table>
+    <tr><th style="width:32%">Problem / message</th><th>What to do</th></tr>
+    <tr><td>The app will not install: “For your security, your phone is not allowed to install unknown apps from this source.”</td><td>The phone does not allow installs from the app you downloaded with. Allow it: Settings → Apps → Chrome (or Files) → Install unknown apps → Allow. Then open the downloaded file again and press Install.</td></tr>
+    <tr><td>“Could not reach the server.” / “Could not reach the registry.” when scanning, activating or creating a PIN</td><td>Check mobile data or Wi-Fi (open a website to test). Try again. If it still fails, note the time and tell the administrator: it may be a server problem. If it happened while creating your PIN, ask for a new activation QR.</td></tr>
+    <tr><td>“This activation link has expired or was already used.”</td><td>Ask the administrator to <i>Regenerate</i> and scan the new activation QR.</td></tr>
+    <tr><td>“Scan your activation QR code first.”</td><td>This phone is not activated yet. Follow B2.</td></tr>
+    <tr><td>“Incorrect PIN.”</td><td>Re-enter carefully; the app shows how many tries are left.</td></tr>
+    <tr><td>“Too many wrong PINs.” / “This phone is no longer set up.”</td><td>The phone was locked or replaced. Ask for a new activation QR and activate again (B2).</td></tr>
+    <tr><td>“This account is not authorized for the CityPass scanner.”</td><td>Your account has no Inspector role. Ask the administrator to add it.</td></tr>
+    <tr><td>“Camera access is off. Turn it on in Settings to scan QR codes.”</td><td>Android Settings → Apps → CityPass Verifier → Permissions → Camera → Allow.</td></tr>
+    <tr><td>“The camera could not start.”</td><td>Close other apps using the camera (video calls, camera app), then press <i>Try again</i>. Restart the phone if needed.</td></tr>
+    <tr><td>QR not detected</td><td>Clean the camera lens, avoid glare, add light (torch), hold the whole card inside the frame and keep still.</td></tr>
+    <tr><td>Card details not read (“Card read failed”)</td><td>Press <i>Try again</i> with the card flat and well lit, or <i>Type the printed ID instead</i>.</td></tr>
+    <tr><td>“The photo did not upload.”</td><td>Weak signal. Try again where the signal is better, or use <i>Report without photo</i>.</td></tr>
+    <tr><td>Result shows Revoked for a vendor who says they were restored</td><td>Ask the City Market office to check the vendor in the portal (A9). Once restored, the same card scans as valid.</td></tr>
+  </table>
+
+  <h2>C3. Before you call for help</h2>
+  <ul>
+    <li>Note the <b>exact message</b>, the <b>time</b>, and what you pressed just before.</li>
+    <li>For a vendor: note the <b>Vendor ID</b> (e.g. <code>CEB-VND-2026-0418</code>).</li>
+    <li>Check the internet connection and try once more.</li>
+    <li>Never share your password or PIN, including with support staff.</li>
+  </ul>
+  <p>Contact: the Office of the City Market Administrator / CityPass system administrator.</p>
+</section>
+
+</body>
+</html>

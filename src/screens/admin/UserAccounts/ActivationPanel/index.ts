@@ -1,1 +1,16 @@
-export { ActivationPanel, NO_ORIGIN_TEXT, QR_SIZE, SHOWN_ONCE_TEXT, type ActivationPanelProps } from './ActivationPanel';
+export {
+  ActivationPanel,
+  BOTH_INTRO,
+  BOTH_ONE_USE_TEXT,
+  COPY_FAILED_TEXT,
+  NO_APP_QR_TEXT,
+  NO_ORIGIN_TEXT,
+  QR_SIZE,
+  SHARE_FAILED_TEXT,
+  SHARE_TITLE,
+  SHOWN_ONCE_TEXT,
+  shareText,
+  VERIFIER_INTRO,
+  WEB_INTRO,
+  type ActivationPanelProps,
+} from './ActivationPanel';

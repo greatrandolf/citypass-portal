@@ -7,6 +7,7 @@ import { useEffect, useMemo } from 'react';
 import { QueryProvider } from '@packages/tanstack/query';
 
 import { WebThemeSync } from '@/components/web-theme-sync';
+import { MODULE_ENABLED } from '@/constants/modules';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { useTheme, useThemeName } from '@/hooks/use-theme';
 import { ThemePreferenceProvider, useThemePreference } from '@/hooks/use-theme-preference';
@@ -72,7 +73,13 @@ function RootStack({ fontsReady }: { fontsReady: boolean }) {
             <Stack.Protected guard={hasRole(session?.roles, 'admin')} redirectTo="/home">
               <Stack.Screen name="(accounts)" />
             </Stack.Protected>
-            <Stack.Protected guard={hasRole(session?.roles, 'streetSweeper')} redirectTo="/home">
+            {/*
+              While the Street Sweepers module is switched off (`@/constants/modules`) nobody passes, and
+              `/` (LandingRedirect) sends the user to their own landing page; while on, as before.
+            */}
+            <Stack.Protected
+              guard={MODULE_ENABLED.streetSweeper && hasRole(session?.roles, 'streetSweeper')}
+              redirectTo={MODULE_ENABLED.streetSweeper ? '/home' : '/'}>
               <Stack.Screen name="(sweepers)" />
             </Stack.Protected>
             <Stack.Screen name="(home)" />
